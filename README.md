@@ -4,6 +4,7 @@
 
 API REST para gestionar el inventario, catálogo y ventas de una tienda. El proyecto permite administrar productos, recibir compras de clientes, consultar métricas y generar reportes en Excel o PDF.
 
+>[!NOTE]
 Construido con Java 25, Spring Boot 4.1.0 y PostgreSQL 16.
 
 ## Funcionalidades

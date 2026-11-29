@@ -530,6 +530,27 @@ Relacionado: [CU-001 Registrar cuenta](diagrams/Secuencia/cu-001-registrar-cuent
 
 </details>
 
+## Otros proyectos
+
+| Proyecto | Qué es | Código |
+| --- | --- | --- |
+| **Habita** | Gestión de conjuntos residenciales: cuotas, pagos Wompi con webhook firmado, reservas y portería. [Demo](https://my-project-sable-nine.vercel.app) | [Backend](https://github.com/manuel20051208/Habita-Back-End) · [Frontend](https://github.com/manuel20051208/Habita-Front-End) |
+| **Biz Admin** | Este proyecto: e-commerce multivendedor. [Demo](https://application-biz-admin.vercel.app/login) | [Backend](https://github.com/manuel20051208/Api-Project) · [Frontend](https://github.com/manuel20051208/ApplicationBizAdmin) |
+| **Claude Code skills** | Skills propias: diagramas UML desde el código, draw.io ordenado, gráficos monocromos para README | [Repo](https://github.com/manuel20051208/claude-code-skills) |
+| **Portafolio** | Next.js 16 · React 19 · TypeScript | [Repo](https://github.com/manuel20051208/portfolio) |
+
+## Contacto
+
+<p align="left">
+  <a href="https://manuel-ramos.vercel.app" title="Portafolio"><img src="https://img.icons8.com/fluency/48/internet.png" width="40" alt="Portafolio"></a>&nbsp;
+  <a href="https://www.linkedin.com/in/manuel-ramos-26065723b" title="LinkedIn"><img src="https://img.icons8.com/fluency/48/linkedin.png" width="40" alt="LinkedIn"></a>&nbsp;
+  <a href="https://github.com/manuel20051208" title="GitHub"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.icons8.com/ios-glyphs/48/ffffff/github.png"><img src="https://img.icons8.com/fluency/48/github.png" width="40" alt="GitHub"></picture></a>&nbsp;
+  <a href="mailto:manuelramos09544@gmail.com" title="Email"><img src="https://img.icons8.com/fluency/48/gmail-new.png" width="40" alt="Email"></a>&nbsp;
+  <a href="https://wa.me/573023600592" title="WhatsApp"><img src="https://img.icons8.com/fluency/48/whatsapp.png" width="40" alt="WhatsApp"></a>&nbsp;
+  <a href="https://www.instagram.com/mane_romero08/" title="Instagram"><img src="https://img.icons8.com/fluency/48/instagram-new.png" width="40" alt="Instagram"></a>&nbsp;
+  <a href="https://www.facebook.com/manuel.ramosromero.35" title="Facebook"><img src="https://img.icons8.com/fluency/48/facebook-new.png" width="40" alt="Facebook"></a>
+</p>
+
 ## Estado del proyecto
 
 Proyecto en desarrollo, orientado a una API de inventario y ventas extensible para integrarse con un frontend web.

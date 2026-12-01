@@ -1,0 +1,138 @@
+package com.apiproject.services.admin;
+
+import com.apiproject.DTOs.Admin.NotificationResponseDTO;
+import com.apiproject.entities.admin.Notification;
+import com.apiproject.events.PurchaseCompletedEvent;
+import com.apiproject.exceptions.ResourceNotFoundException;
+import com.apiproject.repositories.admin.NotificationRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+
+@Service
+@RequiredArgsConstructor
+public class NotificationService {
+
+    public static final String VENTA_NUEVA = "VENTA_NUEVA";
+    public static final String STOCK_BAJO = "STOCK_BAJO";
+    public static final String CLIENTE_NUEVO = "CLIENTE_NUEVO";
+
+    /** Avisa cuando el stock CRUZA este umbral (no en cada venta posterior). */
+    public static final int LOW_STOCK_THRESHOLD = 5;
+    static final int MAX_LIMIT = 100;
+
+    private final NotificationRepository notificationRepository;
+    private final NotificationStreamHub notificationStreamHub;
+
+    // ================= Escritura (desde la compra) =================
+
+    /**
+     * Crea las notificaciones de una compra ya confirmada y las empuja por SSE cuando esta
+     * transaccion hace commit. Una por tienda: VENTA_NUEVA y, si aplica, CLIENTE_NUEVO;
+     * STOCK_BAJO por cada producto que cruzo el umbral.
+     */
+    @Transactional
+    public List<Notification> createFromPurchase(PurchaseCompletedEvent event) {
+        Map<Long, List<PurchaseCompletedEvent.Line>> linesByAdmin = new LinkedHashMap<>();
+        event.lines().forEach(line -> linesByAdmin.computeIfAbsent(line.adminId(), id -> new ArrayList<>()).add(line));
+
+        LocalDateTime now = LocalDateTime.now();
+        String kind = event.secondHand() ? " de segunda mano" : "";
+        List<Notification> created = new ArrayList<>();
+
+        linesByAdmin.forEach((adminId, lines) -> {
+            int units = lines.stream().mapToInt(PurchaseCompletedEvent.Line::quantity).sum();
+            BigDecimal total = lines.stream().map(PurchaseCompletedEvent.Line::chargedAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+            created.add(build(adminId, VENTA_NUEVA, "Nueva venta%s: %s compro %d unidad(es) por $%s"
+                    .formatted(kind, event.clientName(), units, total.toPlainString()), now));
+
+            if (!notificationRepository.clientBoughtBefore(event.clientId(), adminId, event.purchasedAt())) {
+                created.add(build(adminId, CLIENTE_NUEVO,
+                        "Cliente nuevo: %s hizo su primera compra en tu tienda".formatted(event.clientName()), now));
+            }
+
+            for (PurchaseCompletedEvent.Line line : lines) {
+                int before = line.stockAfter() + line.quantity();
+                if (before > LOW_STOCK_THRESHOLD && line.stockAfter() <= LOW_STOCK_THRESHOLD) {
+                    created.add(build(adminId, STOCK_BAJO, "Stock bajo%s: quedan %d de %s"
+                            .formatted(kind, line.stockAfter(), line.productName()), now));
+                }
+            }
+        });
+
+        List<Notification> saved = notificationRepository.saveAll(created);
+        pushAfterCommit(saved);
+        return saved;
+    }
+
+    // ================= Lectura / marcar (ADMIN) =================
+
+    @Transactional(readOnly = true)
+    public List<NotificationResponseDTO> list(Long adminId, Long sinceId, Long beforeId, int limit) {
+        if (limit < 1 || limit > MAX_LIMIT) {
+            throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
+        }
+        List<Notification> rows = sinceId != null
+                ? notificationRepository.findSince(adminId, sinceId, limit)
+                : notificationRepository.findLatest(adminId, beforeId, limit);
+        return rows.stream().map(NotificationResponseDTO::fromEntity).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public long unreadCount(Long adminId) {
+        return notificationRepository.countByAdminIdAndReadAtIsNull(adminId);
+    }
+
+    /** Idempotente; 404 si la notificacion no existe o es de otro admin. */
+    @Transactional
+    public void markRead(Long id, Long adminId) {
+        if (notificationRepository.markRead(id, adminId, LocalDateTime.now()) == 0
+                && !notificationRepository.existsByIdAndAdminId(id, adminId)) {
+            throw new ResourceNotFoundException("Notification not found: " + id);
+        }
+    }
+
+    @Transactional
+    public int markAllRead(Long adminId) {
+        return notificationRepository.markAllRead(adminId, LocalDateTime.now());
+    }
+
+    // ================= Helpers =================
+
+    private static Notification build(Long adminId, String type, String message, LocalDateTime now) {
+        Notification n = new Notification();
+        n.setAdminId(adminId);
+        n.setType(type);
+        n.setMessage(message.length() > 500 ? message.substring(0, 500) : message);
+        n.setCreatedAt(now);
+        return n;
+    }
+
+    private void pushAfterCommit(List<Notification> saved) {
+        Runnable push = () -> saved.forEach(n -> notificationStreamHub.push(NotificationResponseDTO.fromEntity(n)));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    push.run();
+                }
+            });
+        } else {
+            push.run();
+        }
+    }
+}

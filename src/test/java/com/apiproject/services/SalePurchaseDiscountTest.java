@@ -56,6 +56,8 @@ class SalePurchaseDiscountTest {
     @Mock private CuponRepository cuponRepository;
     @Mock private ProductService productService;
 
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks private SaleService saleService;
 
     private static Product product(long id, String price) {

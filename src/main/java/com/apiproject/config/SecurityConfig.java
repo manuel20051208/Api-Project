@@ -65,6 +65,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth
                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                                // El SSE (/api/notification/stream) responde en un dispatch ASYNC: la
+                                // peticion original ya paso la autorizacion, el redispatch no trae JWT.
+                                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                                 .requestMatchers(
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**",
@@ -132,6 +135,8 @@ public class SecurityConfig {
                                 .requestMatchers("/api/product-reviews/**").hasRole("CLIENT")
                                 // ===== Favoritos: solo CLIENT (el id sale del JWT) =====
                                 .requestMatchers("/api/favorites/**").hasRole("CLIENT")
+                                // ===== Notificaciones del admin (SSE + historial) =====
+                                .requestMatchers("/api/notification/**").hasRole("ADMIN")
                                 .requestMatchers("/api/sale/**").hasRole("ADMIN")
                                 // ===== Cupones (validaciones y "mis cupones" para clientes; gestion solo ADMIN) =====
                                 .requestMatchers(HttpMethod.GET,

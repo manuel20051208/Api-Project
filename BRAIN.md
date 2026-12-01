@@ -167,6 +167,8 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 
 | `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/logout-all` | publico / Bearer | V14: refresh token rotado (login/registro devuelven `refreshToken`), logout revoca el JWT por `jti` |
 
+| `GET /notification/stream` (SSE) · `GET /notification?sinceId=` · `/unread-count` · `PATCH /{id}/read` · `/read-all` | ADMIN | V15: notificaciones post-commit de compras (VENTA_NUEVA, CLIENTE_NUEVO, STOCK_BAJO) |
+
 > V13: dashboard, rankings (`productType` NEW/SECOND_HAND), `clients_summary` y reportes Excel/PDF (`sale_type`) unen ventas normales + segunda mano.
 | `GET /sh-product/my` · `GET /sh-product/{id}` | ADMIN | Productos SH propios |
 | `POST /sh-product/saveShProduct` · `/deleteSafe` · `PUT /update/{id}` | ADMIN | CRUD SH (body = entidad; response DTO) |

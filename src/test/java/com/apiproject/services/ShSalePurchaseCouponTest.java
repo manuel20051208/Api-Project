@@ -52,6 +52,8 @@ class ShSalePurchaseCouponTest {
     @Mock private SecondHandCuponService secondHandCuponService;
     @Mock private SecondHandCuponRepository secondHandCuponRepository;
 
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
+
     @InjectMocks private ShSaleService shSaleService;
 
     private static SecondHandProduct product(long id, String price, int stock) {

@@ -46,6 +46,7 @@ public class SaleService {
     private final CuponService cuponService;
     private final CuponRepository cuponRepository;
     private final ProductService productService;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @Caching(evict = {
@@ -185,6 +186,17 @@ public class SaleService {
         BigDecimal finalTotal = sales.stream()
                 .map(Sale::getTotalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        // Notificaciones (venta nueva, stock bajo, cliente nuevo): se crean solo si esta compra hace commit.
+        List<com.apiproject.events.PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
+        for (int i = 0; i < saleDrafts.size(); i++) {
+            SaleDraft draft = saleDrafts.get(i);
+            soldLines.add(new com.apiproject.events.PurchaseCompletedEvent.Line(
+                    draft.adminId(), draft.product().getId(), draft.product().getName(),
+                    draft.quantity(), draft.product().getStock(), sales.get(i).getTotalAmount()));
+        }
+        eventPublisher.publishEvent(new com.apiproject.events.PurchaseCompletedEvent(
+                client.getId(), client.getFullName(), false, now, soldLines));
 
         // Retornamos la venta
         return new PurchaseResponseDTO(

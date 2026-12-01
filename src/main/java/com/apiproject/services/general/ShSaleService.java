@@ -43,6 +43,7 @@ public class ShSaleService {
     private final PaymentCardRepository paymentCardRepository;
     private final SecondHandCuponService secondHandCuponService;
     private final SecondHandCuponRepository secondHandCuponRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Transactional
     @Caching(evict = {
@@ -158,6 +159,17 @@ public class ShSaleService {
                 .toList();
 
         List<Long> saleIds = savedSales.stream().map(ShSale::getId).toList();
+
+        // Notificaciones (venta nueva, stock bajo, cliente nuevo): se crean solo si esta compra hace commit.
+        List<com.apiproject.events.PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
+        for (int i = 0; i < saleDrafts.size(); i++) {
+            ShSaleDraft draft = saleDrafts.get(i);
+            soldLines.add(new com.apiproject.events.PurchaseCompletedEvent.Line(
+                    draft.owner().getId(), draft.product().getId(), draft.product().getName(),
+                    draft.quantity(), draft.product().getStock(), sales.get(i).getTotalAmount()));
+        }
+        eventPublisher.publishEvent(new com.apiproject.events.PurchaseCompletedEvent(
+                client.getId(), client.getFullName(), true, now, soldLines));
         BigDecimal totalAmount = sales.stream()
                 .map(ShSale::getTotalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

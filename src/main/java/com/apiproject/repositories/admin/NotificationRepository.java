@@ -6,6 +6,9 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.apiproject.repositories.projection.ExpiringCouponProjection;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -44,6 +47,19 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int markAllRead(@Param("adminId") Long adminId, @Param("now") LocalDateTime now);
 
     boolean existsByIdAndAdminId(Long id, Long adminId);
+
+    /** Cupones de las 3 clases cuyo vencimiento cae en ese dia. */
+    @Query(value = """
+            SELECT user_id AS admin_id, cupon_code AS code, 'producto' AS kind, cupon_date_limit AS date_limit
+            FROM cupons WHERE CAST(cupon_date_limit AS DATE) = :day AND user_id IS NOT NULL
+            UNION ALL
+            SELECT user_id, sh_cupon_code, 'segunda mano', cupon_date_limit
+            FROM secondhand_cupons WHERE CAST(cupon_date_limit AS DATE) = :day AND user_id IS NOT NULL
+            UNION ALL
+            SELECT user_id, service_cupon_code, 'servicio', cupon_date_limit
+            FROM services_cupon WHERE CAST(cupon_date_limit AS DATE) = :day AND user_id IS NOT NULL
+            """, nativeQuery = true)
+    List<ExpiringCouponProjection> findCouponsExpiringOn(@Param("day") LocalDate day);
 
     /** true si el cliente ya tenia ventas (normales o SH) con la tienda antes de esta compra. */
     @Query(value = """

@@ -1,5 +1,8 @@
 package com.apiproject.services.general;
 
+import com.apiproject.events.AppEvents;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.apiproject.DTOs.General.ProductReviewRequestDTO;
 import com.apiproject.DTOs.General.ProductReviewResponseDTO;
 import com.apiproject.DTOs.General.ProductReviewSummaryDTO;
@@ -40,6 +43,7 @@ public class ProductReviewService {
     private final ProductRepository productRepository;
     private final ClientRepository clientRepository;
     private final SaleItemRepository saleItemRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     // ================= Lecturas (cacheables) =================
 
@@ -128,7 +132,12 @@ public class ProductReviewService {
         review.setCreatedAt(now);
         review.setUpdatedAt(now);
 
-        return ProductReviewResponseDTO.fromEntity(productReviewRepository.save(review));
+        ProductReviews saved = productReviewRepository.save(review);
+        if (product.getUserAdmin() != null) {
+            eventPublisher.publishEvent(new AppEvents.ReviewCreated(product.getUserAdmin().getId(), clientId,
+                    product.getId(), product.getName(), request.stars()));
+        }
+        return ProductReviewResponseDTO.fromEntity(saved);
     }
 
     /**

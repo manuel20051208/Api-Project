@@ -1,5 +1,8 @@
 package com.apiproject.services.admin;
 
+import com.apiproject.events.AppEvents;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.apiproject.config.CacheConstants;
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
@@ -48,6 +51,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class CuponService {
+    private final ApplicationEventPublisher eventPublisher;
     private final CuponRepository cuponRepository;
     private final ProductCuponRepository productCuponRepository;
     private final CuponUsedByClientsRepository cuponUsedByClientsRepository;
@@ -446,6 +450,7 @@ public class CuponService {
             }
         }
         productCuponToAClientRepository.saveAll(assignments);
+        publishAssigned(cupon, adminId, targetClientIds);
         return findAllAssignmentsByAdmin(adminId); // retorna el estado completo tras asignar
     }
 
@@ -543,6 +548,7 @@ public class CuponService {
             productCuponToAClientRepository.save(assignment);
         }
 
+        publishAssigned(cupon, adminId, List.of(client.getId()));
         return productCuponToAClientRepository.findByAdminAndClient(adminId, client.getId()).stream()
                 .filter(p -> p.getCuponId().equals(cupon.getId()))
                 .map(this::toAssignmentDto)
@@ -645,5 +651,15 @@ public class CuponService {
                 p.getUsageLimit() == null ? null : Math.max(0, p.getUsageLimit() - p.getUsedCount().intValue()),
                 p.getProductName()
         );
+    }
+
+    /** Aviso al cliente (notificacion + correo) despues del commit. */
+    private void publishAssigned(Cupon cupon, Long adminId, List<Long> clientIds) {
+        if (clientIds.isEmpty()) {
+            return;
+        }
+        eventPublisher.publishEvent(new AppEvents.CouponAssigned(adminId,
+                cupon.getUserAdmin() == null ? null : cupon.getUserAdmin().getBusinessName(),
+                "producto", cupon.getCuponCode(), cupon.getDiscount(), cupon.getCuponDateLimit(), List.copyOf(clientIds)));
     }
 }

@@ -68,6 +68,7 @@ class SaleCancellationTest {
     @Mock private ShSaleItemRepository shSaleItemRepository;
     @Mock private SecondHandProductRepository secondHandProductRepository;
     @Mock private SecondHandCuponService secondHandCuponService;
+    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @InjectMocks private SaleCancellationService service;
 

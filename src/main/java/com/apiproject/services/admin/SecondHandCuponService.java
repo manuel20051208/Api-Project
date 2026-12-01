@@ -1,5 +1,8 @@
 package com.apiproject.services.admin;
 
+import com.apiproject.events.AppEvents;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
@@ -49,6 +52,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class SecondHandCuponService {
+    private final ApplicationEventPublisher eventPublisher;
     private final SecondHandCuponRepository secondHandCuponRepository;
     private final SecondHandProductCuponRepository secondHandProductCuponRepository;
     private final ShCuponUsedByClientsRepository shCuponUsedByClientsRepository;
@@ -386,6 +390,7 @@ public class SecondHandCuponService {
             }
         }
         shProductCuponToAClientRepository.saveAll(assignments);
+        publishAssigned(cupon, adminId, targetClientIds);
         return findAllAssignmentsByAdmin(adminId); // estado completo tras asignar
     }
 
@@ -509,5 +514,15 @@ public class SecondHandCuponService {
                 p.getUsageLimit() == null ? null : Math.max(0, p.getUsageLimit() - p.getUsedCount().intValue()),
                 p.getProductName()
         );
+    }
+
+    /** Aviso al cliente (notificacion + correo) despues del commit. */
+    private void publishAssigned(SecondHandCupon cupon, Long adminId, List<Long> clientIds) {
+        if (clientIds.isEmpty()) {
+            return;
+        }
+        eventPublisher.publishEvent(new AppEvents.CouponAssigned(adminId,
+                cupon.getUserAdmin() == null ? null : cupon.getUserAdmin().getBusinessName(),
+                "segunda mano", cupon.getShCuponCode(), cupon.getDiscount(), cupon.getCuponDateLimit(), List.copyOf(clientIds)));
     }
 }

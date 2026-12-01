@@ -1,5 +1,8 @@
 package com.apiproject.services.admin;
 
+import com.apiproject.events.AppEvents;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
@@ -42,6 +45,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class ServiceCuponService {
+    private final ApplicationEventPublisher eventPublisher;
     private final ServiceCuponRepository serviceCuponRepository;
     private final ServiceCuponToAClientRepository serviceCuponToAClientRepository;
     private final ServiceCuponUsedByClientsRepository serviceCuponUsedByClientsRepository;
@@ -199,6 +203,7 @@ public class ServiceCuponService {
             }
         }
         serviceCuponToAClientRepository.saveAll(assignments);
+        publishAssigned(cupon, adminId, targetClientIds);
         return findAllAssignmentsByAdmin(adminId); // estado completo tras asignar
     }
 
@@ -278,6 +283,7 @@ public class ServiceCuponService {
             serviceCuponToAClientRepository.save(assignment);
         }
 
+        publishAssigned(cupon, adminId, List.of(client.getId()));
         return serviceCuponToAClientRepository.findByAdminAndClient(adminId, client.getId()).stream()
                 .filter(p -> p.getServiceCuponId().equals(cupon.getId()))
                 .map(this::toAssignmentDto)
@@ -391,5 +397,15 @@ public class ServiceCuponService {
         long used = serviceCuponUsedByClientsRepository.usageCountByCuponAndClient(cuponId, clientId, adminId);
         usage.setUsageCount(Math.toIntExact(used + 1));
         serviceCuponUsedByClientsRepository.save(usage);
+    }
+
+    /** Aviso al cliente (notificacion + correo) despues del commit. */
+    private void publishAssigned(ServiceCupon cupon, Long adminId, List<Long> clientIds) {
+        if (clientIds.isEmpty()) {
+            return;
+        }
+        eventPublisher.publishEvent(new AppEvents.CouponAssigned(adminId,
+                cupon.getUserAdmin() == null ? null : cupon.getUserAdmin().getBusinessName(),
+                "servicio", cupon.getServiceCuponCode(), cupon.getDiscount(), cupon.getCuponDateLimit(), List.copyOf(clientIds)));
     }
 }

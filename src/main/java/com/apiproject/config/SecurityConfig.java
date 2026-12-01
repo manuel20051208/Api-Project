@@ -149,6 +149,8 @@ public class SecurityConfig {
                                 .requestMatchers("/api/favorites/**").hasRole("CLIENT")
                                 // ===== Notificaciones del admin (SSE + historial) =====
                                 .requestMatchers("/api/notification/**").hasRole("ADMIN")
+                                // ===== Notificaciones del cliente (SSE + historial; el id sale del JWT) =====
+                                .requestMatchers("/api/client-notification/**").hasRole("CLIENT")
                                 .requestMatchers("/api/sale/**").hasRole("ADMIN")
                                 // ===== Cupones (validaciones y "mis cupones" para clientes; gestion solo ADMIN) =====
                                 .requestMatchers(HttpMethod.GET,

@@ -1,5 +1,8 @@
 package com.apiproject.services.general;
 
+import com.apiproject.events.AppEvents;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.apiproject.DTOs.General.CancelSaleRequestDTO;
 import com.apiproject.DTOs.General.CancelSaleResponseDTO;
 import com.apiproject.config.CacheConstants;
@@ -62,6 +65,7 @@ public class SaleCancellationService {
     private final ShSaleItemRepository shSaleItemRepository;
     private final SecondHandProductRepository secondHandProductRepository;
     private final SecondHandCuponService secondHandCuponService;
+    private final ApplicationEventPublisher eventPublisher;
 
     // ================= Ventas normales =================
 
@@ -122,6 +126,11 @@ public class SaleCancellationService {
         // El stock cambio: refresca las caches de producto igual que la compra.
         productService.refreshCachesAfterStockChange(products.values());
 
+        eventPublisher.publishEvent(new AppEvents.SaleCancelled(sale.getId(), false,
+                sale.getUserAdmin() == null ? null : sale.getUserAdmin().getId(),
+                sale.getUserClient() == null ? null : sale.getUserClient().getId(),
+                user.isAdmin(), allCancelled, toCancel.size(), refundedNow));
+
         return toResponse(sale.getId(), sale.getStatus(), refundedNow, sale.getRefundedAmount(),
                 sale.getTotalAmount(), toCancel.stream().map(SalesItem::getId).toList());
     }
@@ -178,6 +187,11 @@ public class SaleCancellationService {
         if (allCancelled && sale.getCupon() != null) {
             secondHandCuponService.restoreUsage(sale.getCupon().getId(), sale.getId());
         }
+
+        eventPublisher.publishEvent(new AppEvents.SaleCancelled(sale.getId(), true,
+                sale.getUserAdmin() == null ? null : sale.getUserAdmin().getId(),
+                sale.getUserClient() == null ? null : sale.getUserClient().getId(),
+                user.isAdmin(), allCancelled, toCancel.size(), refundedNow));
 
         return toResponse(sale.getId(), sale.getStatus(), refundedNow, sale.getRefundedAmount(),
                 sale.getTotalAmount(), toCancel.stream().map(ShSalesItem::getId).toList());

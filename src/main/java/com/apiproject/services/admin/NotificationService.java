@@ -14,7 +14,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import com.apiproject.repositories.projection.ExpiringCouponProjection;
+import org.springframework.scheduling.annotation.Scheduled;
+
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,10 +34,16 @@ public class NotificationService {
     public static final String VENTA_NUEVA = "VENTA_NUEVA";
     public static final String STOCK_BAJO = "STOCK_BAJO";
     public static final String CLIENTE_NUEVO = "CLIENTE_NUEVO";
+    public static final String RESENA_NUEVA = "RESENA_NUEVA";
+    public static final String VENTA_CANCELADA = "VENTA_CANCELADA";
+    public static final String CUPON_POR_VENCER = "CUPON_POR_VENCER";
+    /** Dias de anticipacion del aviso de cupon por vencer. */
+    public static final int COUPON_EXPIRY_NOTICE_DAYS = 3;
 
     /** Avisa cuando el stock CRUZA este umbral (no en cada venta posterior). */
     public static final int LOW_STOCK_THRESHOLD = 5;
     static final int MAX_LIMIT = 100;
+    public static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final NotificationRepository notificationRepository;
     private final NotificationStreamHub notificationStreamHub;
@@ -77,6 +88,33 @@ public class NotificationService {
         List<Notification> saved = notificationRepository.saveAll(created);
         pushAfterCommit(saved);
         return saved;
+    }
+
+    /** Una notificacion suelta para un admin (resena, cancelacion...). Se empuja tras el commit. */
+    @Transactional
+    public Notification notifyAdmin(Long adminId, String type, String message) {
+        Notification saved = notificationRepository.save(build(adminId, type, message, LocalDateTime.now()));
+        pushAfterCommit(List.of(saved));
+        return saved;
+    }
+
+    /**
+     * Aviso diario (9:00) de cupones que vencen en {@link #COUPON_EXPIRY_NOTICE_DAYS} dias.
+     * Corre una vez al dia, asi que cada cupon avisa una sola vez.
+     */
+    @Scheduled(cron = "0 0 9 * * *")
+    @Transactional
+    public int notifyExpiringCoupons() {
+        LocalDate day = LocalDate.now().plusDays(COUPON_EXPIRY_NOTICE_DAYS);
+        LocalDateTime now = LocalDateTime.now();
+        List<Notification> created = new ArrayList<>();
+        for (ExpiringCouponProjection c : notificationRepository.findCouponsExpiringOn(day)) {
+            created.add(build(c.getAdminId(), CUPON_POR_VENCER, "Tu cupon de %s %s vence el %s"
+                    .formatted(c.getKind(), c.getCode(), c.getDateLimit().toLocalDate().format(DAY_FORMAT)), now));
+        }
+        List<Notification> saved = notificationRepository.saveAll(created);
+        pushAfterCommit(saved);
+        return saved.size();
     }
 
     // ================= Lectura / marcar (ADMIN) =================

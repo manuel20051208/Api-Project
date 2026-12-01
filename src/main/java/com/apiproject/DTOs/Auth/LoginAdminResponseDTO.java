@@ -13,9 +13,11 @@ public record LoginAdminResponseDTO(
         ColorTypes colorTypes,
         String accountType,
         String token,
-        String message) {
+        String message,
+        // Para renovar la sesion en POST /api/auth/refresh
+        String refreshToken) {
 
-    public static LoginAdminResponseDTO fromAdmin(UserAdmin userAdmin, String token) {
+    public static LoginAdminResponseDTO fromAdmin(UserAdmin userAdmin, String token, String refreshToken) {
         return new LoginAdminResponseDTO(
                 userAdmin.getId(),
                 userAdmin.getFullName(),
@@ -26,6 +28,7 @@ public record LoginAdminResponseDTO(
                 userAdmin.getColorTypes(),
                 "ADMIN",
                 token,
-                "Inicio de sesion exitoso");
+                "Inicio de sesion exitoso",
+                refreshToken);
     }
 }

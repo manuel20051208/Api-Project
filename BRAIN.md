@@ -165,6 +165,8 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 | `GET /favorites/my?page=&size=` · `GET /favorites/my/ids` | CLIENT | Mis favoritos (V12 `product_favorites`) paginados con primera imagen / solo ids |
 | `PUT /favorites/{productId}` · `DELETE /favorites/{productId}` | CLIENT | Marcar (201/204, 404 si inactivo) / quitar favorito, idempotentes |
 
+| `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/logout-all` | publico / Bearer | V14: refresh token rotado (login/registro devuelven `refreshToken`), logout revoca el JWT por `jti` |
+
 > V13: dashboard, rankings (`productType` NEW/SECOND_HAND), `clients_summary` y reportes Excel/PDF (`sale_type`) unen ventas normales + segunda mano.
 | `GET /sh-product/my` · `GET /sh-product/{id}` | ADMIN | Productos SH propios |
 | `POST /sh-product/saveShProduct` · `/deleteSafe` · `PUT /update/{id}` | ADMIN | CRUD SH (body = entidad; response DTO) |

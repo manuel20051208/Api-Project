@@ -33,4 +33,6 @@ public final class CacheConstants {
     public static final String CUPONS = "cupons";
     public static final String CUPON_ASSIGNMENTS = "cuponAssignments";
     public static final String CLIENT_CUPONS = "clientCupons";
+    /** jti de access tokens revocados por logout (true/false). */
+    public static final String REVOKED_ACCESS_TOKENS = "revokedAccessTokens";
 }

@@ -18,9 +18,11 @@ public record LoginClientResponseDTO(
         ColorTypes colorTypes,
         String accountType,
         String token,
-        String message
+        String message,
+        // Para renovar la sesion en POST /api/auth/refresh
+        String refreshToken
 ) {
-    public static LoginClientResponseDTO fromClient(UserClient userClient, String token) {
+    public static LoginClientResponseDTO fromClient(UserClient userClient, String token, String refreshToken) {
         return new LoginClientResponseDTO(
                 userClient.getId(),
                 userClient.getFullName(),
@@ -32,6 +34,7 @@ public record LoginClientResponseDTO(
                 userClient.getColorTypes(),
                 "CLIENT",
                 token,
-                "Inicio de sesion exitoso");
+                "Inicio de sesion exitoso",
+                refreshToken);
     }
 }

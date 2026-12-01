@@ -29,6 +29,7 @@ class ClientServiceAccountTest {
 
     @Mock private ClientRepository clientRepository;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private com.apiproject.services.auth.RefreshTokenService refreshTokenService;
 
     @InjectMocks private ClientService clientService;
 

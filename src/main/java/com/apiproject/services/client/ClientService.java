@@ -48,6 +48,7 @@ public class ClientService {
     private final PaymentCardRepository paymentCardRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
     private final Cloudinary cloudinary;
 
     @Transactional(readOnly = true)
@@ -182,6 +183,8 @@ public class ClientService {
         }
 
         clientRepository.updatePasswordById(id, passwordEncoder.encode(request.newPassword()));
+        // Cambiar la contrasena cierra las demas sesiones (quien la tuviera pierde su refresh)
+        refreshTokenService.revokeAll(id, "CLIENT");
     }
 
     private static final int MIN_PASSWORD_LENGTH = 8;
@@ -210,18 +213,8 @@ public class ClientService {
         }
 
         String token = jwtService.generateClientToken(userClient.getId(), userClient.getEmail(), "CLIENT");
-        return new LoginClientResponseDTO(
-                userClient.getId(),
-                userClient.getFullName(),
-                userClient.getEmail(),
-                userClient.getPhone(),
-                userClient.getAddress(),
-                userClient.getCreatedAt(),
-                userClient.getPhoto(),
-                userClient.getColorTypes(),
-                "CLIENT",
-                token,
-                "Inicio de sesion exitoso");
+        return LoginClientResponseDTO.fromClient(userClient, token,
+                refreshTokenService.issue(userClient.getId(), "CLIENT"));
     }
 
     public LoginClientResponseDTO register(RegisterClientRequestDTO registerClientRequestDTO) {
@@ -237,7 +230,8 @@ public class ClientService {
 
         UserClient savedClient = clientRepository.save(userClient);
         String token = jwtService.generateClientToken(savedClient.getId(), savedClient.getEmail(), "CLIENT");
-        return LoginClientResponseDTO.fromClient(savedClient, token);
+        return LoginClientResponseDTO.fromClient(savedClient, token,
+                refreshTokenService.issue(savedClient.getId(), "CLIENT"));
     }
 
     @Transactional

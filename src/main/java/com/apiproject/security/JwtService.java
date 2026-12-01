@@ -1,5 +1,8 @@
 package com.apiproject.security;
 
+import java.time.Instant;
+import java.util.UUID;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -38,6 +41,7 @@ public class JwtService {
                 .subject(email)
                 .claim("id", userId)
                 .claim("accountType", accountType)
+                .id(UUID.randomUUID().toString()) // jti: permite revocar este token en logout
                 .issuedAt(now)
                 .expiration(expiration)
                 .signWith(getSigningKey())
@@ -53,6 +57,7 @@ public class JwtService {
                 .subject(email)
                 .claim("id", userId)
                 .claim("accountType", accountType)
+                .id(UUID.randomUUID().toString()) // jti: permite revocar este token en logout
                 .issuedAt(now)
                 .expiration(expiration)
                 .signWith(getSigningKey())
@@ -78,6 +83,26 @@ public class JwtService {
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }
+    }
+
+    /** jti + expiracion de un JWT valido (firma y vigencia). Tokens viejos sin jti -> vacio. */
+    public Optional<TokenMeta> parseTokenMeta(String token) {
+        try {
+            Claims claims = extractAllClaims(token);
+            if (claims.getId() == null || claims.getExpiration() == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new TokenMeta(claims.getId(), claims.getExpiration().toInstant()));
+        } catch (JwtException | IllegalArgumentException ex) {
+            return Optional.empty();
+        }
+    }
+
+    public long getExpirationMs() {
+        return expirationMs;
+    }
+
+    public record TokenMeta(String jti, Instant expiresAt) {
     }
 
     private Claims extractAllClaims(String token) {

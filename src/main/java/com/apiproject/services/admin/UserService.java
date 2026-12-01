@@ -35,6 +35,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
     private final Cloudinary cloudinary;
     private final CacheManager cacheManager;
 
@@ -161,17 +162,8 @@ public class UserService {
         String token = jwtService.generateAdminToken(userAdmin.getId(), userAdmin.getEmail(), "ADMIN");
         cacheUserResponse(userAdmin);
 
-        return new LoginAdminResponseDTO(
-                userAdmin.getId(),
-                userAdmin.getFullName(),
-                userAdmin.getEmail(),
-                userAdmin.getPhone(),
-                userAdmin.getBusinessName(),
-                userAdmin.getProfilePhotoUrl(),
-                userAdmin.getColorTypes(),
-                "ADMIN",
-                token,
-                "Inicio de sesion exitoso");
+        return LoginAdminResponseDTO.fromAdmin(userAdmin, token,
+                refreshTokenService.issue(userAdmin.getId(), "ADMIN"));
     }
 
     public LoginAdminResponseDTO register(RegisterAdminRequestDTO registerAdminRequestDTO) {
@@ -187,7 +179,8 @@ public class UserService {
 
         UserAdmin savedUser = userRepository.save(userAdmin);
         String token = jwtService.generateAdminToken(savedUser.getId(), savedUser.getEmail(), "ADMIN");
-        return LoginAdminResponseDTO.fromAdmin(savedUser, token);
+        return LoginAdminResponseDTO.fromAdmin(savedUser, token,
+                refreshTokenService.issue(savedUser.getId(), "ADMIN"));
     }
 
 

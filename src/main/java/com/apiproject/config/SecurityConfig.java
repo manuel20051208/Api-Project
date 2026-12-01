@@ -77,8 +77,10 @@ public class SecurityConfig {
                                         "/api/user/login",
                                         "/api/user/register",
                                         "/api/client/login",
-                                        "/api/client/register"
+                                        "/api/client/register",
+                                        "/api/auth/refresh" // el access token puede estar vencido: se autentica con el refresh
                                 ).permitAll()
+                                .requestMatchers("/api/auth/logout", "/api/auth/logout-all").authenticated()
                                 // Ficha pública de la tienda (el catálogo es público)
                                 .requestMatchers(HttpMethod.GET, "/api/client/*/admin").permitAll()
                                 .requestMatchers(HttpMethod.GET,

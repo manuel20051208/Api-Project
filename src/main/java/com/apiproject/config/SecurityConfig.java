@@ -15,6 +15,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -37,7 +41,8 @@ public class SecurityConfig {
     private String URL;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   ClientRegistrationRepository clientRegistrationRepository) throws Exception {
         http
                 // Cross-Site Request Forgery -> Es un tipo de ataque informático.
                 .csrf(AbstractHttpConfigurer::disable)
@@ -179,6 +184,11 @@ public class SecurityConfig {
                 )
                 .oauth2Login(oauth2 ->
                         oauth2
+                                // Siempre mostrar el selector de cuentas de Google: sin esto, si el navegador
+                                // tiene varias cuentas abiertas Google entra solo con la predeterminada y el
+                                // usuario termina logueado con otra cuenta distinta a la que queria.
+                                .authorizationEndpoint(endpoint -> endpoint
+                                        .authorizationRequestResolver(selectAccountResolver(clientRegistrationRepository)))
                                 .successHandler(oAuth2SuccessHandler)
                                 .failureHandler((request, response, exception) -> {
                                     String target = UriComponentsBuilder.fromUriString(URL)
@@ -214,5 +224,14 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    /** Resolver por defecto de Spring + prompt=select_account en la URL de autorizacion de Google. */
+    private static OAuth2AuthorizationRequestResolver selectAccountResolver(ClientRegistrationRepository repository) {
+        DefaultOAuth2AuthorizationRequestResolver resolver = new DefaultOAuth2AuthorizationRequestResolver(
+                repository, OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
+        resolver.setAuthorizationRequestCustomizer(customizer ->
+                customizer.additionalParameters(params -> params.put("prompt", "select_account")));
+        return resolver;
     }
 }

@@ -76,6 +76,20 @@ class SecurityRulesTest {
         }
     }
 
+    // ===== Google OAuth: siempre con selector de cuentas =====
+
+    @Test
+    void googleLogin_siempreMuestraElSelectorDeCuentas() throws Exception {
+        for (String registration : new String[]{"google-admin", "google-client"}) {
+            MvcResult result = mvc.perform(get("/oauth2/authorization/" + registration)).andReturn();
+            String location = result.getResponse().getRedirectedUrl();
+            assertNotNull(location, registration + " deberia redirigir a Google");
+            assertTrue(location.startsWith("https://accounts.google.com/"), location);
+            assertTrue(location.contains("prompt=select_account"),
+                    registration + ": sin prompt=select_account Google entra con la cuenta predeterminada del navegador");
+        }
+    }
+
     // ===== Escrituras de producto =====
 
     @Test

@@ -1,5 +1,7 @@
 package com.apiproject.services.client;
 
+import com.apiproject.services.auth.EmailVerificationService;
+
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
@@ -49,6 +51,7 @@ public class ClientService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
     private final Cloudinary cloudinary;
 
     @Transactional(readOnly = true)
@@ -140,7 +143,13 @@ public class ClientService {
                     validateEmailForUpdate(email);
                     String trimmed = email.trim();
                     validateUniqueEmailForUpdate(trimmed, id);
+                    boolean changed = !trimmed.equalsIgnoreCase(existing.getEmail());
                     existing.setEmail(trimmed);
+                    if (changed) {
+                        // correo nuevo = hay que verificarlo; la sesion actual sigue (puede corregir un error)
+                        existing.setEmailVerified(false);
+                        emailVerificationService.sendVerification(id, "CLIENT", trimmed, existing.getFullName());
+                    }
                 });
         Optional.ofNullable(request.phone()).ifPresent(existing::setPhone);
         Optional.ofNullable(request.address()).ifPresent(existing::setAddress);
@@ -211,12 +220,19 @@ public class ClientService {
         if (!passwordMatches(password, userClient)) {
             throw new ResponseStatusException(UNAUTHORIZED, "Usuario o contrasena incorrectos");
         }
+        // despues de validar la contrasena: un 403 no revela que el correo existe
+        EmailVerificationService.requireVerified(userClient.isEmailVerified());
 
         String token = jwtService.generateClientToken(userClient.getId(), userClient.getEmail(), "CLIENT");
         return LoginClientResponseDTO.fromClient(userClient, token,
                 refreshTokenService.issue(userClient.getId(), "CLIENT"));
     }
 
+    /**
+     * Crea la cuenta SIN verificar y manda el enlace al correo. No inicia sesion: token y
+     * refreshToken van en null hasta que verifique y haga login.
+     */
+    @Transactional
     public LoginClientResponseDTO register(RegisterClientRequestDTO registerClientRequestDTO) {
         validateRegisterRequest(registerClientRequestDTO);
         validateUniqueEmail(registerClientRequestDTO.email());
@@ -229,9 +245,8 @@ public class ClientService {
         userClient.setAddress(registerClientRequestDTO.address());
 
         UserClient savedClient = clientRepository.save(userClient);
-        String token = jwtService.generateClientToken(savedClient.getId(), savedClient.getEmail(), "CLIENT");
-        return LoginClientResponseDTO.fromClient(savedClient, token,
-                refreshTokenService.issue(savedClient.getId(), "CLIENT"));
+        emailVerificationService.sendVerification(savedClient.getId(), "CLIENT", savedClient.getEmail(), savedClient.getFullName());
+        return LoginClientResponseDTO.pendingVerification(savedClient);
     }
 
     @Transactional

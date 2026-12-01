@@ -36,6 +36,11 @@ public interface ClientRepository extends JpaRepository<UserClient, Long> {
     @Query("update UserClient c set c.password = :password where c.id = :id")
     void updatePasswordById(@Param("id") Long id, @Param("password") String password);
 
+    /** Abrio un enlace mandado a su correo (restablecer contrasena): el correo es suyo. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserClient c set c.emailVerified = true where c.id = :id")
+    void markEmailVerified(@Param("id") Long id);
+
     @Query(value = "SELECT * FROM view_of_client_history WHERE client_id = :clientId",nativeQuery = true)
     List<ClientHistoryProjection> showClientBuy(@Param("clientId") Long clientId);
 

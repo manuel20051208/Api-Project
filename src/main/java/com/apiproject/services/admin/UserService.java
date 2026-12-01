@@ -1,5 +1,7 @@
 package com.apiproject.services.admin;
 
+import com.apiproject.services.auth.EmailVerificationService;
+
 import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
 import com.apiproject.services.general.StoreLocatorService;
 import java.math.BigDecimal;
@@ -40,6 +42,7 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    private final EmailVerificationService emailVerificationService;
     private final Cloudinary cloudinary;
     private final CacheManager cacheManager;
 
@@ -103,10 +106,16 @@ public class UserService {
                     if (!EMAIL_PATTERN.matcher(email).matches()) {
                         throw new ResponseStatusException(BAD_REQUEST, "El email no tiene un formato valido");
                     }
-                    if (!email.equalsIgnoreCase(existing.getEmail()) && userRepository.existsByEmailAndIdNot(email, id)) {
+                    boolean changed = !email.equalsIgnoreCase(existing.getEmail());
+                    if (changed && userRepository.existsByEmailAndIdNot(email, id)) {
                         throw new ResponseStatusException(CONFLICT, "El email ya esta registrado");
                     }
                     existing.setEmail(email);
+                    if (changed) {
+                        // correo nuevo = hay que verificarlo; la sesion actual sigue (puede corregir un error)
+                        existing.setEmailVerified(false);
+                        emailVerificationService.sendVerification(id, "ADMIN", email, existing.getFullName());
+                    }
                 });
         Optional.ofNullable(request.phone()).ifPresent(phone -> {
             if (phone < 0) {
@@ -204,6 +213,8 @@ public class UserService {
         if (!passwordMatches(password, userAdmin)) {
             throw new ResponseStatusException(UNAUTHORIZED, "Correo o contrasena incorrectos");
         }
+        // despues de validar la contrasena: un 403 no revela que el correo existe
+        EmailVerificationService.requireVerified(userAdmin.isEmailVerified());
 
         String token = jwtService.generateAdminToken(userAdmin.getId(), userAdmin.getEmail(), "ADMIN");
         cacheUserResponse(userAdmin);
@@ -212,6 +223,11 @@ public class UserService {
                 refreshTokenService.issue(userAdmin.getId(), "ADMIN"));
     }
 
+    /**
+     * Crea la cuenta SIN verificar y manda el enlace al correo. No inicia sesion: token y
+     * refreshToken van en null hasta que verifique y haga login.
+     */
+    @Transactional
     public LoginAdminResponseDTO register(RegisterAdminRequestDTO registerAdminRequestDTO) {
         validateRegisterRequest(registerAdminRequestDTO);
         validateUniqueFields(registerAdminRequestDTO.email());
@@ -224,9 +240,8 @@ public class UserService {
         userAdmin.setBusinessName(registerAdminRequestDTO.businessName());
 
         UserAdmin savedUser = userRepository.save(userAdmin);
-        String token = jwtService.generateAdminToken(savedUser.getId(), savedUser.getEmail(), "ADMIN");
-        return LoginAdminResponseDTO.fromAdmin(savedUser, token,
-                refreshTokenService.issue(savedUser.getId(), "ADMIN"));
+        emailVerificationService.sendVerification(savedUser.getId(), "ADMIN", savedUser.getEmail(), savedUser.getFullName());
+        return LoginAdminResponseDTO.pendingVerification(savedUser);
     }
 
 

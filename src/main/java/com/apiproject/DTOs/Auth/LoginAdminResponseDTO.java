@@ -31,4 +31,12 @@ public record LoginAdminResponseDTO(
                 "Inicio de sesion exitoso",
                 refreshToken);
     }
+
+    /** Registro: cuenta creada sin sesion (falta verificar el correo). */
+    public static LoginAdminResponseDTO pendingVerification(UserAdmin userAdmin) {
+        LoginAdminResponseDTO base = fromAdmin(userAdmin, null, null);
+        return new LoginAdminResponseDTO(base.id(), base.fullName(), base.email(), base.phone(), base.businessName(),
+                base.photo(), base.colorTypes(), base.accountType(), null,
+                "Cuenta creada. Te enviamos un correo para verificarla antes de iniciar sesion.", null);
+    }
 }

@@ -11,11 +11,11 @@ import org.springframework.util.StringUtils;
 import java.util.Properties;
 
 /**
- * Elige como se mandan los correos de "olvide mi contrasena":
+ * Elige como se mandan los correos de cuenta ("olvide mi contrasena" y "verifica tu correo"):
  * <ul>
  *   <li>Con {@code MAIL_HOST}: SMTP real (Gmail, Brevo, SES, Mailtrap...).</li>
- *   <li>Sin {@code MAIL_HOST}: no se envia nada. Solo se escribe en el log que hubo una
- *       solicitud y, si {@code PASSWORD_RESET_LOG_LINK=true} (solo en local), el enlace.</li>
+ *   <li>Sin {@code MAIL_HOST}: no se envia nada. Solo se escribe en el log que hubo un envio y,
+ *       si {@code PASSWORD_RESET_LOG_LINK=true} (solo en local), el enlace.</li>
  * </ul>
  * El JavaMailSender se arma aqui y no con spring.mail.* para que, sin SMTP, no exista el bean
  * (con host vacio el auto-config igual lo crearia y el envio fallaria).
@@ -26,8 +26,14 @@ import java.util.Properties;
 @Configuration
 public class MailConfig {
 
+    /** Envio de texto plano ya resuelto (SMTP o solo log). */
+    @FunctionalInterface
+    interface AccountMailSender {
+        void send(String to, String subject, String text, String link);
+    }
+
     @Bean
-    public PasswordResetMailer passwordResetMailer(
+    AccountMailSender accountMailSender(
             @Value("${app.mail.host:}") String host,
             @Value("${app.mail.port:587}") int port,
             @Value("${app.mail.username:}") String username,
@@ -37,13 +43,13 @@ public class MailConfig {
             @Value("${app.password-reset.log-link:false}") boolean logLink) {
 
         if (!StringUtils.hasText(host)) {
-            log.warn("MAIL_HOST no configurado: los correos de restablecimiento NO se envian{}",
-                    logLink ? " (el enlace se escribe en el log: PASSWORD_RESET_LOG_LINK=true)" : "");
-            return (to, name, link, validity) -> {
+            log.warn("MAIL_HOST no configurado: los correos de cuenta NO se envian{}",
+                    logLink ? " (los enlaces se escriben en el log: PASSWORD_RESET_LOG_LINK=true)" : "");
+            return (to, subject, text, link) -> {
                 if (logLink) {
-                    log.info("[DEV] Enlace de restablecimiento para {}: {}", to, link);
+                    log.info("[DEV] '{}' para {}: {}", subject, to, link);
                 } else {
-                    log.info("Solicitud de restablecimiento para {} (sin SMTP: no se envio el correo)", to);
+                    log.info("'{}' para {} (sin SMTP: no se envio el correo)", subject, to);
                 }
             };
         }
@@ -63,13 +69,25 @@ public class MailConfig {
         props.put("mail.smtp.timeout", "10000");
         props.put("mail.smtp.writetimeout", "10000");
 
-        return (to, name, link, validity) -> {
+        return (to, subject, text, link) -> {
             SimpleMailMessage message = new SimpleMailMessage();
             message.setFrom(from);
             message.setTo(to);
-            message.setSubject("Restablece tu contrasena");
-            message.setText(PasswordResetMailer.body(name, link, validity));
+            message.setSubject(subject);
+            message.setText(text);
             sender.send(message);
         };
+    }
+
+    @Bean
+    public PasswordResetMailer passwordResetMailer(AccountMailSender sender) {
+        return (to, name, link, validity) -> sender.send(to, "Restablece tu contrasena",
+                PasswordResetMailer.body(name, link, validity), link);
+    }
+
+    @Bean
+    public EmailVerificationMailer emailVerificationMailer(AccountMailSender sender) {
+        return (to, name, link, validity) -> sender.send(to, "Verifica tu correo",
+                EmailVerificationMailer.body(name, link, validity), link);
     }
 }

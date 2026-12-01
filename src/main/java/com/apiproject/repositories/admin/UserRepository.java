@@ -28,4 +28,9 @@ public interface UserRepository extends JpaRepository<UserAdmin, Long> {
     @Transactional
     @Query("UPDATE UserAdmin u SET u.password = :password WHERE u.id = :id")
     void updatePasswordById(@Param("id") Long id, @Param("password") String password);
+
+    /** Abrio un enlace mandado a su correo (restablecer contrasena): el correo es suyo. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update UserAdmin c set c.emailVerified = true where c.id = :id")
+    void markEmailVerified(@Param("id") Long id);
 }

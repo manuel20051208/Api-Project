@@ -45,7 +45,7 @@ class AuthRefreshLogoutFlowTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
-        jdbc.update("INSERT INTO clients (full_name, email, password) VALUES ('Auth Flow', ?, ?)",
+        jdbc.update("INSERT INTO clients (full_name, email, password, email_verified) VALUES ('Auth Flow', ?, ?, TRUE)",
                 EMAIL, passwordEncoder.encode(PASSWORD));
     }
 

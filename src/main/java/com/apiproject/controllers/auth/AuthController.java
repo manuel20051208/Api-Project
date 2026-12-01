@@ -1,6 +1,8 @@
 package com.apiproject.controllers.auth;
 
 import com.apiproject.DTOs.Auth.ForgotPasswordRequestDTO;
+import com.apiproject.DTOs.Auth.VerifyEmailRequestDTO;
+import com.apiproject.services.auth.EmailVerificationService;
 import com.apiproject.DTOs.Auth.OAuth2ExchangeRequestDTO;
 import com.apiproject.services.auth.OAuth2LoginCodeService;
 import com.apiproject.DTOs.Auth.RefreshRequestDTO;
@@ -34,6 +36,7 @@ public class AuthController {
     private final JwtService jwtService;
     private final PasswordResetService passwordResetService;
     private final OAuth2LoginCodeService oauth2LoginCodeService;
+    private final EmailVerificationService emailVerificationService;
 
     @Operation(summary = "Olvide mi contrasena: manda un enlace al correo (admin y/o cliente)",
             description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (no revela correos "
@@ -62,6 +65,33 @@ public class AuthController {
         passwordResetService.resetPassword(request == null ? null : request.token(),
                 request == null ? null : request.newPassword());
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Verifica el correo con el token del enlace",
+            description = "Publico. El enlace vence en 24 h, sirve una vez y solo si la cuenta sigue teniendo ese correo. "
+                    + "Despues de verificar, el usuario inicia sesion normal (login con contrasena devuelve 403 mientras no verifique).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Correo verificado"),
+            @ApiResponse(responseCode = "400", description = "Enlace invalido, usado o vencido")
+    })
+    @PostMapping("/verify-email")
+    public ResponseEntity<Void> verifyEmail(@RequestBody(required = false) VerifyEmailRequestDTO request) {
+        emailVerificationService.verify(request == null ? null : request.token());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Reenvia el enlace de verificacion",
+            description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (o si ya esta verificada); "
+                    + "maximo 3 envios por cuenta cada 15 min.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Si hay una cuenta sin verificar con ese correo, se envio el enlace"),
+            @ApiResponse(responseCode = "400", description = "Falta el email")
+    })
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Map<String, String>> resendVerification(@RequestBody(required = false) ForgotPasswordRequestDTO request) {
+        emailVerificationService.resend(request == null ? null : request.email());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message",
+                "Si hay una cuenta sin verificar con ese correo, te enviamos un nuevo enlace."));
     }
 
     @Operation(summary = "Login con Google: canjea el ?code= de la redireccion por token + refreshToken",

@@ -62,6 +62,11 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Google no retorno un email valido");
             return;
         }
+        // Solo se confia en correos que Google marca como verificados (V20)
+        if (Boolean.FALSE.equals(oauthUser.getAttribute("email_verified"))) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Tu correo de Google no esta verificado");
+            return;
+        }
 
         String fullName = StringUtils.hasText(name) ? name : email;
         String token;
@@ -80,6 +85,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         nuevo.setProfilePhotoUrl(picture);
                         nuevo.setPassword("");
                         nuevo.setBusinessName("");
+                        nuevo.setEmailVerified(true);
                         return userRepository.save(nuevo);
                     });
             token = jwtService.generateAdminToken(admin.getId(), admin.getEmail(), "ADMIN");
@@ -98,6 +104,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         nuevo.setPassword("");
                         nuevo.setPhoto(picture);
                         nuevo.setAddress("");
+                        nuevo.setEmailVerified(true);
                         return clientRepository.save(nuevo);
                     });
 
@@ -123,6 +130,12 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private UserAdmin updateAdminGoogleProfile(UserAdmin admin, String name, String picture) {
         boolean changed = false;
 
+        // Google ya verifico el correo: una cuenta con contrasena sin verificar queda verificada
+        if (!admin.isEmailVerified()) {
+            admin.setEmailVerified(true);
+            changed = true;
+        }
+
         if (StringUtils.hasText(name) && !name.equals(admin.getFullName())) {
             admin.setFullName(name);
             changed = true;
@@ -139,6 +152,12 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     private UserClient updateClientGoogleProfile(UserClient client, String name, String picture) {
         boolean changed = false;
+
+        // Google ya verifico el correo: una cuenta con contrasena sin verificar queda verificada
+        if (!client.isEmailVerified()) {
+            client.setEmailVerified(true);
+            changed = true;
+        }
 
         if (StringUtils.hasText(name) && !name.equals(client.getFullName())) {
             client.setFullName(name);

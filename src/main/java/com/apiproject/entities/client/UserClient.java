@@ -31,6 +31,10 @@ public class UserClient {
     @Column(name = "password")
     private String password;
 
+    /** V20: sin verificar no puede iniciar sesion (las cuentas viejas quedaron verificadas). */
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified;
+
     @Column(name = "phone")
     private Long phone;
 

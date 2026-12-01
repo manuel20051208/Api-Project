@@ -134,11 +134,13 @@ public class PasswordResetService {
                 throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
             }
             userRepository.updatePasswordById(token.getUserId(), encoded);
+            userRepository.markEmailVerified(token.getUserId());
         } else {
             if (!clientRepository.existsById(token.getUserId())) {
                 throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
             }
             clientRepository.updatePasswordById(token.getUserId(), encoded);
+            clientRepository.markEmailVerified(token.getUserId());
         }
 
         // este y cualquier otro enlace pendiente de la cuenta quedan inservibles

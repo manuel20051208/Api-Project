@@ -4,6 +4,8 @@ import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.repositories.client.ClientRepository;
+import com.apiproject.services.auth.OAuth2LoginCodeService;
+import com.apiproject.services.auth.RefreshTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final ClientRepository clientRepository;
+    private final OAuth2LoginCodeService loginCodeService;
 
     private static final String ADMIN_REGISTRATION_ID = "google-admin";
     private static final String CLIENT_REGISTRATION_ID = "google-client";
@@ -62,6 +65,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         String fullName = StringUtils.hasText(name) ? name : email;
         String token;
+        String code;
         String redirectUrl;
         String photo;
 
@@ -79,6 +83,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         return userRepository.save(nuevo);
                     });
             token = jwtService.generateAdminToken(admin.getId(), admin.getEmail(), "ADMIN");
+            code = loginCodeService.issue(admin.getId(), RefreshTokenService.ADMIN);
             redirectUrl = frontendUrl;
             photo = admin.getProfilePhotoUrl();
 
@@ -97,6 +102,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                     });
 
             token = jwtService.generateClientToken(client.getId(), client.getEmail(), "CLIENT");
+            code = loginCodeService.issue(client.getId(), RefreshTokenService.CLIENT);
             redirectUrl = frontendUrl + "/portal";
             photo = client.getPhoto();
 
@@ -108,8 +114,10 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
         request.getSession().invalidate();
         SecurityContextHolder.clearContext();
-        // 4. Redirigimos al frontend con el JWT como query param para poder guardar el token en el frontend
-        response.sendRedirect(buildRedirectUrl(redirectUrl, token, photo));
+        // 4. Redirigimos al frontend con ?code= (se canjea en POST /api/auth/oauth2/exchange por
+        //    token + refreshToken, asi el refresh token nunca viaja en la URL).
+        //    ?token= se mantiene por compatibilidad mientras el front migra al canje.
+        response.sendRedirect(buildRedirectUrl(redirectUrl, token, code, photo));
     }
 
     private UserAdmin updateAdminGoogleProfile(UserAdmin admin, String name, String picture) {
@@ -144,9 +152,10 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         return changed ? clientRepository.save(client) : client;
     }
 
-    private String buildRedirectUrl(String redirectUrl, String token, String photo) {
+    private String buildRedirectUrl(String redirectUrl, String token, String code, String photo) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(redirectUrl)
-                .queryParam("token", token);
+                .queryParam("token", token)
+                .queryParam("code", code);
 
         if (StringUtils.hasText(photo)) {
             builder.queryParam("photo", photo);

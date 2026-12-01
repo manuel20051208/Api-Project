@@ -1,6 +1,8 @@
 package com.apiproject.controllers.auth;
 
 import com.apiproject.DTOs.Auth.ForgotPasswordRequestDTO;
+import com.apiproject.DTOs.Auth.OAuth2ExchangeRequestDTO;
+import com.apiproject.services.auth.OAuth2LoginCodeService;
 import com.apiproject.DTOs.Auth.RefreshRequestDTO;
 import com.apiproject.DTOs.Auth.ResetPasswordRequestDTO;
 import com.apiproject.services.auth.PasswordResetService;
@@ -31,6 +33,7 @@ public class AuthController {
     private final AccessTokenDenylistService accessTokenDenylistService;
     private final JwtService jwtService;
     private final PasswordResetService passwordResetService;
+    private final OAuth2LoginCodeService oauth2LoginCodeService;
 
     @Operation(summary = "Olvide mi contrasena: manda un enlace al correo (admin y/o cliente)",
             description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (no revela correos "
@@ -59,6 +62,18 @@ public class AuthController {
         passwordResetService.resetPassword(request == null ? null : request.token(),
                 request == null ? null : request.newPassword());
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Login con Google: canjea el ?code= de la redireccion por token + refreshToken",
+            description = "Publico. El codigo vence a los 60 s y sirve una sola vez. Devuelve lo mismo que /refresh "
+                    + "(token, refreshToken, accountType, expiresInMs).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesion iniciada"),
+            @ApiResponse(responseCode = "401", description = "Codigo invalido, usado o vencido")
+    })
+    @PostMapping("/oauth2/exchange")
+    public RefreshResponseDTO exchangeOAuth2Code(@RequestBody(required = false) OAuth2ExchangeRequestDTO request) {
+        return oauth2LoginCodeService.exchange(request == null ? null : request.code());
     }
 
     @Operation(summary = "Canjea un refresh token por un access token nuevo (el refresh se rota)")

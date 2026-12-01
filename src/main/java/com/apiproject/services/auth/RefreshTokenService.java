@@ -17,13 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.LocalDateTime;
-import java.util.Base64;
-import java.util.HexFormat;
 
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
@@ -40,7 +34,6 @@ public class RefreshTokenService {
     public static final String ADMIN = "ADMIN";
     public static final String CLIENT = "CLIENT";
 
-    private static final SecureRandom RANDOM = new SecureRandom();
     private static final String INVALID = "Refresh token invalido o vencido";
 
     private final RefreshTokenRepository refreshTokenRepository;
@@ -65,6 +58,13 @@ public class RefreshTokenService {
         token.setExpiresAt(now.plusNanos(refreshExpirationMs * 1_000_000));
         refreshTokenRepository.save(token);
         return raw;
+    }
+
+    /** Sesion nueva completa (access + refresh): la usa el canje del codigo de login con Google. */
+    @Transactional
+    public RefreshResponseDTO startSession(Long userId, String accountType) {
+        String accessToken = generateAccessToken(userId, accountType);
+        return new RefreshResponseDTO(accessToken, issue(userId, accountType), accountType, jwtService.getExpirationMs());
     }
 
     /**
@@ -138,17 +138,10 @@ public class RefreshTokenService {
     }
 
     private static String newRawToken() {
-        byte[] bytes = new byte[32]; // 256 bits
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return OpaqueTokens.newRawToken();
     }
 
     static String hash(String raw) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
-        }
+        return OpaqueTokens.sha256(raw);
     }
 }

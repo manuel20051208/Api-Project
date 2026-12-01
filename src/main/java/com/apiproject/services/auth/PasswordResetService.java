@@ -19,14 +19,9 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Base64;
-import java.util.HexFormat;
 import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -52,7 +47,6 @@ public class PasswordResetService {
     static final int MAX_REQUESTS_PER_WINDOW = 3;
     static final Duration REQUEST_WINDOW = Duration.ofMinutes(15);
 
-    private static final SecureRandom RANDOM = new SecureRandom();
     static final String INVALID_LINK = "El enlace no es valido o ya vencio. Pide uno nuevo.";
 
     private final PasswordResetTokenRepository tokenRepository;
@@ -185,17 +179,10 @@ public class PasswordResetService {
     }
 
     private static String newRawToken() {
-        byte[] bytes = new byte[32];
-        RANDOM.nextBytes(bytes);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); // seguro en URL, sin escapar
+        return OpaqueTokens.newRawToken();
     }
 
     static String hash(String raw) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
-        }
+        return OpaqueTokens.sha256(raw);
     }
 }

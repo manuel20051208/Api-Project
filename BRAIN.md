@@ -110,7 +110,7 @@ Repos estándar JPA por entidad. **Todas las consultas nuevas usan `nativeQuery 
 - `JwtService`: firma/valida JWT (clave `JWT_SECRET_KEY`, expiración `JWT_EXPIRATION_MS`).
 - `JwtAuthenticationFilter`: filtra por Bearer token.
 - `AuthenticatedUser`: principal con `id()`, `email()`, roles.
-- `OAuth2SuccessHandler`: éxito del login Google.
+- `OAuth2SuccessHandler`: éxito del login Google. Redirige al front con `?token=` (compatibilidad) + `?code=` (V19, canje de un solo uso, 60 s) + `?photo=`.
 
 ### enums/
 - `Status`: estados de venta/ítem.
@@ -171,6 +171,8 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 
 > V13: dashboard, rankings (`productType` NEW/SECOND_HAND), `clients_summary` y reportes Excel/PDF (`sale_type`) unen ventas normales + segunda mano.
 > V18 olvidé mi contraseña: `POST /api/auth/forgot-password {email}` (público, siempre 202 con el mismo mensaje; busca el email sin distinguir mayúsculas en admins y clientes, máx. 3 solicitudes/cuenta/15 min) y `POST /api/auth/reset-password {token, newPassword}` (público, 204; 400 si el enlace no sirve). Tabla `password_reset_tokens` (solo hash SHA-256, vence en 30 min, un uso; usar uno invalida los demás y cierra las sesiones). Correo AFTER_COMMIT + `@Async` (`PasswordResetMailListener`), SMTP opcional en `services/auth/mail/MailConfig` (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`); sin SMTP no envía (en local `PASSWORD_RESET_LOG_LINK=true` escribe el enlace en el log). Enlace = `PASSWORD_RESET_URL` (default `<front>/reset-password`) `?token=`. `management.health.mail.enabled=false`.
+
+> V19 login con Google + refresh: la redirección trae `?code=`; el front lo canjea en `POST /api/auth/oauth2/exchange {code}` (público) → `{token, refreshToken, accountType, expiresInMs}` (igual que `/refresh`); usado/vencido/inventado = 401. Tabla `oauth2_login_codes` (solo hash SHA-256, TTL `OAUTH2_LOGIN_CODE_TTL_SECONDS`=60, limpieza 3:50 am). Helpers compartidos de tokens opacos en `services/auth/OpaqueTokens`. Cuando el front migre, quitar `?token=` de la URL.
 > Puerto local: `PORT=8081` en `.env` (dos backends en paralelo); en Docker la app sigue en el 8080 interno → host 8081.
 > V17 geolocalización: `users.latitude/longitude` (NUMERIC(9,6), ambas o ninguna) + `store_address`. Admin: `PUT /api/user/location` `{latitude, longitude, address?}` / `DELETE /api/user/location`. Público: `GET /api/stores/nearby?lat=&lng=&radiusKm=(10, máx 100)&limit=(20, máx 50)` → `[{adminId, businessName, photo, address, latitude, longitude, distanceKm, activeProducts}]` por distancia (Haversine en SQL + prefiltro por caja con `idx_users_location`; sin PostGIS). `UserResponseDTO` y la ficha `/api/client/{id}/admin` traen `latitude, longitude, address`.
 > V16: `view_of_sales` (`/api/sales-items/*`) y `view_of_client_history` (`/client/user-payments`) también unen segunda mano; columna nueva `saleType` (`NEW`/`SECOND_HAND`) porque los ids de ítem/venta chocan entre tablas.

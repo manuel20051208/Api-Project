@@ -2,15 +2,24 @@ package com.apiproject.DTOs.Client;
 
 import com.apiproject.entities.admin.UserAdmin;
 
+import java.math.BigDecimal;
+
 public record ClientDescriptionAboutUsersDTO(
         Long id,
         String businessName,
-        String photo
+        String photo,
+        // ubicacion publica de la tienda (V17); null si no la configuro
+        BigDecimal latitude,
+        BigDecimal longitude,
+        String address
 ) {
     public static ClientDescriptionAboutUsersDTO fromEntity(UserAdmin admin) {
         return new ClientDescriptionAboutUsersDTO(
                 admin.getId(),
                 admin.getBusinessName(),
-                admin.getProfilePhoto());
+                admin.getProfilePhoto(),
+                admin.getLatitude(),
+                admin.getLongitude(),
+                admin.getStoreAddress());
     }
 }

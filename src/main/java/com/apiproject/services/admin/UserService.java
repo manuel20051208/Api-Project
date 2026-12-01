@@ -1,5 +1,9 @@
 package com.apiproject.services.admin;
 
+import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
+import com.apiproject.services.general.StoreLocatorService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import com.apiproject.DTOs.Admin.UpdateAdminRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
 import com.apiproject.DTOs.Auth.LoginAdminResponseDTO;
@@ -117,6 +121,48 @@ public class UserService {
         return toUserResponse(existing);
     }
 
+    /**
+     * Fija la ubicacion de la tienda del admin autenticado (V17): lat/lng obligatorias y en
+     * rango (400 si no), redondeadas a 6 decimales; address opcional (vacio = null, max 255).
+     * Refresca el perfil y evicta la ficha publica de la tienda.
+     */
+    @Transactional
+    @CachePut(value = CacheConstants.USER_RESPONSE, key = "#id")
+    @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#id")
+    public UserResponseDTO updateLocation(Long id, UpdateStoreLocationRequestDTO request) {
+        if (request == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "El cuerpo de la solicitud es obligatorio");
+        }
+        StoreLocatorService.validateCoordinates(request.latitude(), request.longitude());
+        String address = request.address() == null || request.address().isBlank()
+                ? null : request.address().trim();
+        if (address != null && address.length() > 255) {
+            throw new ResponseStatusException(BAD_REQUEST, "address no puede superar 255 caracteres");
+        }
+        UserAdmin existing = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+
+        existing.setLatitude(BigDecimal.valueOf(request.latitude()).setScale(6, RoundingMode.HALF_UP));
+        existing.setLongitude(BigDecimal.valueOf(request.longitude()).setScale(6, RoundingMode.HALF_UP));
+        existing.setStoreAddress(address);
+        userRepository.save(existing);
+        return toUserResponse(existing);
+    }
+
+    /** Quita la ubicacion: la tienda deja de salir en /api/stores/nearby. Idempotente. */
+    @Transactional
+    @CachePut(value = CacheConstants.USER_RESPONSE, key = "#id")
+    @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#id")
+    public UserResponseDTO clearLocation(Long id) {
+        UserAdmin existing = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        existing.setLatitude(null);
+        existing.setLongitude(null);
+        existing.setStoreAddress(null);
+        userRepository.save(existing);
+        return toUserResponse(existing);
+    }
+
     private static final java.util.regex.Pattern EMAIL_PATTERN =
             java.util.regex.Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
@@ -207,7 +253,10 @@ public class UserService {
                 userAdmin.getPhone(),
                 userAdmin.getProfilePhotoUrl(),
                 userAdmin.getBusinessName(),
-                userAdmin.getColorTypes());
+                userAdmin.getColorTypes(),
+                userAdmin.getLatitude(),
+                userAdmin.getLongitude(),
+                userAdmin.getStoreAddress());
     }
 
     private void cacheUserResponse(UserAdmin userAdmin) {
@@ -221,7 +270,10 @@ public class UserService {
         return new ClientDescriptionAboutUsersDTO(
                 userAdmin.getId(),
                 userAdmin.getBusinessName(),
-                userAdmin.getProfilePhotoUrl());
+                userAdmin.getProfilePhotoUrl(),
+                userAdmin.getLatitude(),
+                userAdmin.getLongitude(),
+                userAdmin.getStoreAddress());
     }
 
     private void validateCredentials(String email, String password) {

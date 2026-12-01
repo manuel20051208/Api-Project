@@ -1,5 +1,7 @@
 package com.apiproject.entities.admin;
 
+import java.math.BigDecimal;
+
 import com.apiproject.entities.general.Product;
 import com.apiproject.enums.ColorTypes;
 import jakarta.persistence.*;
@@ -46,6 +48,16 @@ public class UserAdmin {
 
     @Column(name = "profile_photo_url")
     private String profilePhotoUrl;
+
+    // Ubicacion de la tienda (V17). Ambas o ninguna (CHECK en BD).
+    @Column(name = "latitude", precision = 9, scale = 6)
+    private BigDecimal latitude;
+
+    @Column(name = "longitude", precision = 9, scale = 6)
+    private BigDecimal longitude;
+
+    @Column(name = "store_address")
+    private String storeAddress;
 
     @OneToMany(mappedBy = "userAdmin", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Product> products = new ArrayList<>();

@@ -1,5 +1,6 @@
 package com.apiproject.controllers.admin;
 
+import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
 import com.apiproject.DTOs.Admin.UpdateAdminRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
 import com.apiproject.DTOs.Auth.LoginAdminRequestDTO;
@@ -53,6 +54,22 @@ public class UserController {
             @RequestBody UpdateAdminRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser){
         return userService.modifyData(authenticatedUser.id(), request);
+    }
+
+    @Operation(summary = "Fijar la ubicacion de la tienda",
+            description = "Body { latitude, longitude, address? } en grados decimales (WGS84). Con ubicacion, "
+                    + "la tienda aparece en GET /api/stores/nearby. 400 si faltan o estan fuera de rango.")
+    @PutMapping("/location")
+    public UserResponseDTO updateLocation(
+            @RequestBody UpdateStoreLocationRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        return userService.updateLocation(authenticatedUser.id(), request);
+    }
+
+    @Operation(summary = "Quitar la ubicacion de la tienda", description = "La tienda deja de salir en /api/stores/nearby.")
+    @DeleteMapping("/location")
+    public UserResponseDTO clearLocation(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        return userService.clearLocation(authenticatedUser.id());
     }
 
     @Operation(summary = "Upload a profile photo")

@@ -86,6 +86,8 @@ public class SecurityConfig {
                                 .requestMatchers("/api/auth/logout", "/api/auth/logout-all").authenticated()
                                 // Ficha pública de la tienda (el catálogo es público)
                                 .requestMatchers(HttpMethod.GET, "/api/client/*/admin").permitAll()
+                                // Vendedores cercanos: publico (el cliente manda sus coordenadas, no hay principal)
+                                .requestMatchers(HttpMethod.GET, "/api/stores/nearby").permitAll()
                                 .requestMatchers(HttpMethod.GET,
                                         "/api/product/search/active-with-images",
                                         "/api/product/search/id/**",

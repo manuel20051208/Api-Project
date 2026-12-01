@@ -1,0 +1,53 @@
+package com.apiproject.repositories.general;
+
+import com.apiproject.entities.admin.UserAdmin;
+import com.apiproject.repositories.projection.NearbyStoreProjection;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+@org.springframework.stereotype.Repository
+public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
+
+    /**
+     * Tiendas con ubicacion a menos de radiusKm de (lat, lng), mas cercanas primero.
+     * 1) La caja [minLat..maxLat] x [minLng..maxLng] (la calcula el service) descarta casi
+     *    todo usando idx_users_location. 2) Haversine (radio terrestre 6371 km) da la distancia
+     *    exacta y filtra el circulo. LEAST(1, ...) evita NaN de ASIN por redondeo.
+     */
+    @Query(value = """
+            SELECT admin_id, business_name, photo, address, latitude, longitude, distance_km, active_products
+            FROM (
+                SELECT u.id                AS admin_id,
+                       u.business_name,
+                       u.profile_photo_url AS photo,
+                       u.store_address     AS address,
+                       u.latitude,
+                       u.longitude,
+                       6371.0 * 2 * ASIN(LEAST(1.0, SQRT(
+                           POWER(SIN(RADIANS(u.latitude::float8 - :lat) / 2), 2)
+                         + COS(RADIANS(:lat)) * COS(RADIANS(u.latitude::float8))
+                         * POWER(SIN(RADIANS(u.longitude::float8 - :lng) / 2), 2)
+                       ))) AS distance_km,
+                       (SELECT COUNT(*) FROM products p WHERE p.id_users = u.id AND p.active)
+                     + (SELECT COUNT(*) FROM secondhand_product sp WHERE sp.id_users = u.id AND sp.active) AS active_products
+                FROM users u
+                WHERE u.latitude IS NOT NULL
+                  AND u.latitude  BETWEEN :minLat AND :maxLat
+                  AND u.longitude BETWEEN :minLng AND :maxLng
+            ) t
+            WHERE distance_km <= :radiusKm
+            ORDER BY distance_km, admin_id
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<NearbyStoreProjection> findNearby(@Param("lat") double lat,
+                                           @Param("lng") double lng,
+                                           @Param("radiusKm") double radiusKm,
+                                           @Param("minLat") double minLat,
+                                           @Param("maxLat") double maxLat,
+                                           @Param("minLng") double minLng,
+                                           @Param("maxLng") double maxLng,
+                                           @Param("limit") int limit);
+}

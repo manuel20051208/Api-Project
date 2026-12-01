@@ -1,6 +1,7 @@
 package com.apiproject.DTOs.Admin;
 
 import com.apiproject.entities.admin.UserAdmin;
+import java.math.BigDecimal;
 import com.apiproject.enums.ColorTypes;
 
 public record UserResponseDTO(
@@ -10,7 +11,11 @@ public record UserResponseDTO(
         Long phone,
         String photo,
         String businessName,
-        ColorTypes colorTypes) {
+        ColorTypes colorTypes,
+        // ubicacion de la tienda (V17); null si no la configuro
+        BigDecimal latitude,
+        BigDecimal longitude,
+        String address) {
 
     public static UserResponseDTO fromEntity(UserAdmin userAdmin) {
         return new UserResponseDTO(
@@ -20,6 +25,9 @@ public record UserResponseDTO(
                 userAdmin.getPhone(),
                 userAdmin.getProfilePhotoUrl(),
                 userAdmin.getBusinessName(),
-                userAdmin.getColorTypes());
+                userAdmin.getColorTypes(),
+                userAdmin.getLatitude(),
+                userAdmin.getLongitude(),
+                userAdmin.getStoreAddress());
     }
 }

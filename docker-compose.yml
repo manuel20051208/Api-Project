@@ -63,6 +63,15 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
       CORS_ALLOWED_ORIGIN: ${URL_FOR_REQUESTING_AND_RESPONSIVES}
+      # Base de los enlaces de los correos (/reset-password, /verify-email); sin esto apuntan a localhost:3000
+      URL_FOR_REQUESTING_AND_RESPONSIVES: ${URL_FOR_REQUESTING_AND_RESPONSIVES}
+      # SMTP de los correos de cuenta (V18/V20). Sin MAIL_HOST no se envian: nadie nuevo puede verificar.
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
       # Logs estructurados JSON (ECS) en prod; en local (sin compose) quedan en texto.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
     ports:

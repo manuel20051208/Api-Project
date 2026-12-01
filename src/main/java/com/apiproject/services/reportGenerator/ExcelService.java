@@ -15,7 +15,7 @@ import java.util.List;
 public class ExcelService implements ReportService {
 
     private static final String[] HEADERS = {"ID Usuario", "Cliente", "Producto", "Cantidad",
-            "Total Calculado", "Estado", "Fecha", "Monto Actual"};
+            "Total Calculado", "Estado", "Fecha", "Monto Actual", "Tipo"};
 
     @Override
     public byte[] export(List<ReportDashboardProjection> data) throws IOException {
@@ -86,6 +86,10 @@ public class ExcelService implements ReportService {
             c.setCellValue(u.getCurrentAmount() != null ? u.getCurrentAmount().doubleValue() : 0.0);
             c.setCellStyle(numberStyle);
 
+            c = row.createCell(8);
+            c.setCellValue(saleTypeLabel(u.getSaleType()));
+            c.setCellStyle(bodyStyle);
+
             rowIdx++;
         }
     }
@@ -137,6 +141,10 @@ public class ExcelService implements ReportService {
     private void applyUnderlineBorder(CellStyle style) {
         style.setBorderBottom(BorderStyle.MEDIUM);
         style.setBottomBorderColor(IndexedColors.GREY_80_PERCENT.getIndex());
+    }
+
+    private static String saleTypeLabel(String saleType) {
+        return "SECOND_HAND".equals(saleType) ? "Segunda mano" : "Nuevo";
     }
 
     private void autoSizeColumns(Sheet sheet) {

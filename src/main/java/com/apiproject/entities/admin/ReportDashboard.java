@@ -39,4 +39,7 @@ public class ReportDashboard {
 
     @Column(name = "current_amount")
     private BigDecimal currentAmount;
+
+    @Column(name = "sale_type")
+    private String saleType;
 }

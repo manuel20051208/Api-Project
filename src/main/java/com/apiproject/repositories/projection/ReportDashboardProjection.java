@@ -22,4 +22,7 @@ public interface ReportDashboardProjection {
 
     BigDecimal getCurrentAmount();
 
+    /** NEW | SECOND_HAND */
+    String getSaleType();
+
 }

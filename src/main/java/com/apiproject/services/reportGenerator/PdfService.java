@@ -28,7 +28,7 @@ public class PdfService implements ReportService {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final String[] HEADERS = {"ID Usuario", "Cliente", "Producto", "Cantidad",
-            "Total Calculado", "Estado", "Fecha", "Monto Actual"};
+            "Total Calculado", "Estado", "Fecha", "Monto Actual", "Tipo"};
     private static final Color HEADER_BG = new Color(38, 161, 32);
     private static final Color ZEBRA_BG = new Color(220, 230, 241);
     private static final Color TEXT_COLOR = new Color(33, 37, 41);
@@ -65,7 +65,7 @@ public class PdfService implements ReportService {
         PdfPTable table = new PdfPTable(HEADERS.length);
         table.setWidthPercentage(100);
         table.setSpacingBefore(5);
-        table.setWidths(new float[]{0.8f, 1.6f, 1.6f, 0.9f, 1.2f, 1f, 1.5f, 1.2f});
+        table.setWidths(new float[]{0.8f, 1.6f, 1.6f, 0.9f, 1.2f, 1f, 1.5f, 1.2f, 1.1f});
         return table;
     }
 
@@ -94,6 +94,7 @@ public class PdfService implements ReportService {
             addCell(table, nullSafe(u.getState()), font, background);
             addCell(table, u.getDate() != null ? u.getDate().format(DATE_FORMATTER) : "", font, background);
             addCell(table, formatNumber(u.getCurrentAmount()), font, background);
+            addCell(table, "SECOND_HAND".equals(u.getSaleType()) ? "Segunda mano" : "Nuevo", font, background);
         }
     }
 

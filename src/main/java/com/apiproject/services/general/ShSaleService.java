@@ -46,6 +46,8 @@ public class ShSaleService {
 
     @Transactional
     @Caching(evict = {
+            @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
+            @CacheEvict(value = CacheConstants.SALES, allEntries = true),
             @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),
             @CacheEvict(value = CacheConstants.BEST_CLIENTS, allEntries = true),
             @CacheEvict(value = CacheConstants.BEST_PRODUCTS, allEntries = true)

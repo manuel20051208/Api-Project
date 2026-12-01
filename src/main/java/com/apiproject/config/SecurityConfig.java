@@ -128,6 +128,8 @@ public class SecurityConfig {
                                 .requestMatchers("/api/product/**").hasRole("ADMIN")
                                 // ===== Reseñas de productos (lectura publica arriba, escritura CLIENT) =====
                                 .requestMatchers("/api/product-reviews/**").hasRole("CLIENT")
+                                // ===== Favoritos: solo CLIENT (el id sale del JWT) =====
+                                .requestMatchers("/api/favorites/**").hasRole("CLIENT")
                                 .requestMatchers("/api/sale/**").hasRole("ADMIN")
                                 // ===== Cupones (validaciones y "mis cupones" para clientes; gestion solo ADMIN) =====
                                 .requestMatchers(HttpMethod.GET,

@@ -129,6 +129,15 @@ class SecurityRulesTest {
         assertEquals(403, status(as(post("/api/cupons/send"), clientToken)));
     }
 
+    // ===== Favoritos =====
+
+    @Test
+    void favoritos_soloCliente() throws Exception {
+        assertAllowed(as(get("/api/favorites/my/ids"), clientToken));
+        assertEquals(401, status(get("/api/favorites/my")));
+        assertEquals(403, status(as(put("/api/favorites/1"), adminToken)));
+    }
+
     // ===== Token invalido =====
 
     @Test

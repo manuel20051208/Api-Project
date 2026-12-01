@@ -1,6 +1,9 @@
 package com.apiproject.controllers.auth;
 
+import com.apiproject.DTOs.Auth.ForgotPasswordRequestDTO;
 import com.apiproject.DTOs.Auth.RefreshRequestDTO;
+import com.apiproject.DTOs.Auth.ResetPasswordRequestDTO;
+import com.apiproject.services.auth.PasswordResetService;
 import com.apiproject.DTOs.Auth.RefreshResponseDTO;
 import com.apiproject.security.AuthenticatedUser;
 import com.apiproject.security.JwtService;
@@ -12,11 +15,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-@Tag(name = "Auth", description = "Renovar sesion (refresh token) y cerrar sesion")
+@Tag(name = "Auth", description = "Renovar sesion (refresh token), cerrar sesion y restablecer contrasena")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/auth")
@@ -25,6 +30,36 @@ public class AuthController {
     private final RefreshTokenService refreshTokenService;
     private final AccessTokenDenylistService accessTokenDenylistService;
     private final JwtService jwtService;
+    private final PasswordResetService passwordResetService;
+
+    @Operation(summary = "Olvide mi contrasena: manda un enlace al correo (admin y/o cliente)",
+            description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (no revela correos "
+                    + "registrados). El enlace vence en 30 min, sirve una vez y apunta a PASSWORD_RESET_URL?token=...; "
+                    + "maximo 3 solicitudes por cuenta cada 15 min.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "202", description = "Si el correo esta registrado, se envio el enlace"),
+            @ApiResponse(responseCode = "400", description = "Falta el email")
+    })
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody(required = false) ForgotPasswordRequestDTO request) {
+        passwordResetService.requestReset(request == null ? null : request.email());
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message",
+                "Si el correo esta registrado, te enviamos un enlace para restablecer la contrasena."));
+    }
+
+    @Operation(summary = "Restablece la contrasena con el token del correo",
+            description = "Publico. newPassword de 8 a 72 bytes. Cambia la contrasena, invalida los demas enlaces "
+                    + "y cierra todas las sesiones de la cuenta; despues hay que iniciar sesion de nuevo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Contrasena cambiada"),
+            @ApiResponse(responseCode = "400", description = "Enlace invalido, usado o vencido, o contrasena no valida")
+    })
+    @PostMapping("/reset-password")
+    public ResponseEntity<Void> resetPassword(@RequestBody(required = false) ResetPasswordRequestDTO request) {
+        passwordResetService.resetPassword(request == null ? null : request.token(),
+                request == null ? null : request.newPassword());
+        return ResponseEntity.noContent().build();
+    }
 
     @Operation(summary = "Canjea un refresh token por un access token nuevo (el refresh se rota)")
     @ApiResponses({

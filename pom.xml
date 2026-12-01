@@ -52,6 +52,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>
         </dependency>
+        <!-- Correo de "olvide mi contrasena" (JavaMailSender). El sender lo arma MailConfig. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
         <!-- Cache acotado en memoria (maximumSize + TTL). Sin esto Spring usa
              ConcurrentMapCacheManager, que crece sin limite y llena la RAM. -->
         <dependency>

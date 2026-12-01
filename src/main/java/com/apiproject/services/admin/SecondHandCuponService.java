@@ -63,6 +63,9 @@ public class SecondHandCuponService {
     @Transactional
     public SecondHandCuponResponseDTO create(SecondHandCuponRequestDTO request, Long adminId) {
         validateRequest(request);
+        if (secondHandCuponRepository.existsByShCuponCodeIgnoreCase(request.shCuponCode().trim())) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + request.shCuponCode().trim());
+        }
         validateProductsOwned(request.shProductIds(), adminId);
 
         SecondHandCupon cupon = new SecondHandCupon();
@@ -101,6 +104,9 @@ public class SecondHandCuponService {
         SecondHandCupon cupon = secondHandCuponRepository.lockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Second hand cupon not found: " + id));
         requireOwner(cupon, adminId);
+        if (secondHandCuponRepository.existsByShCuponCodeIgnoreCaseAndIdNot(request.shCuponCode().trim(), id)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + request.shCuponCode().trim());
+        }
 
         applyFields(cupon, request);
         if (request.shProductIds() != null) {

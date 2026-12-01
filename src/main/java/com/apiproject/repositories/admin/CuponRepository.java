@@ -45,6 +45,11 @@ public interface CuponRepository extends JpaRepository<Cupon, Long> {
     @Query(value = "SELECT * FROM cupons WHERE LOWER(cupon_code) = LOWER(:code) FOR UPDATE", nativeQuery = true)
     Optional<Cupon> lockByCode(@Param("code") String code);
 
+    // La compra busca el cupon solo por codigo (sin tienda): el codigo debe ser unico global.
+    boolean existsByCuponCodeIgnoreCase(String cuponCode);
+
+    boolean existsByCuponCodeIgnoreCaseAndIdNot(String cuponCode, Long id);
+
     /** Devuelve el cupón si está vigente, con usos y vinculado a ese producto (para validar antes de comprar). */
     @Query(value = """
             SELECT c.id AS cupon_id, c.discount AS discount

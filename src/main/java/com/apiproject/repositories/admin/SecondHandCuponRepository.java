@@ -45,6 +45,11 @@ public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon
     @Query(value = "SELECT * FROM secondhand_cupons WHERE LOWER(sh_cupon_code) = LOWER(:code) FOR UPDATE", nativeQuery = true)
     Optional<SecondHandCupon> lockByCode(@Param("code") String code);
 
+    // La compra busca el cupon solo por codigo (sin tienda): el codigo debe ser unico global.
+    boolean existsByShCuponCodeIgnoreCase(String shCuponCode);
+
+    boolean existsByShCuponCodeIgnoreCaseAndIdNot(String shCuponCode, Long id);
+
     /** Devuelve el cupón SH si está vigente, con usos y vinculado a ese producto SH. */
     @Query(value = """
             SELECT c.id AS cupon_id, c.discount AS discount

@@ -75,6 +75,9 @@ public class CuponService {
     @Transactional
     public CuponResponseDTO create(CuponRequestDTO request, Long adminId) {
         validateRequest(request);
+        if (cuponRepository.existsByCuponCodeIgnoreCase(request.cuponCode().trim())) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + request.cuponCode().trim());
+        }
         validateProductsOwned(request.productIds(), adminId);
 
         Cupon cupon = new Cupon();
@@ -114,6 +117,9 @@ public class CuponService {
         Cupon cupon = cuponRepository.lockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Cupon not found: " + id));
         requireOwner(cupon, adminId); // solo el dueño puede editarlo
+        if (cuponRepository.existsByCuponCodeIgnoreCaseAndIdNot(request.cuponCode().trim(), id)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + request.cuponCode().trim());
+        }
 
         applyFields(cupon, request);
         if (request.productIds() != null) {

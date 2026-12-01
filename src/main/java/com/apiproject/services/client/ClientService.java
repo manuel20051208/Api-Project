@@ -381,16 +381,21 @@ public class ClientService {
      * Convierte "occurredAt,desc" (convención Spring Data) al Sort sobre la vista de historial.
      * Cualquier campo distinto de occurredAt cae al orden por defecto (fecha DESC), igual que antes.
      */
+    /** Desempate estable entre paginas: el historial une ventas normales y de segunda mano (V16). */
+    private static final Sort HISTORY_TIEBREAK = Sort.by(Sort.Direction.ASC, "sale_type")
+            .and(Sort.by(Sort.Direction.DESC, "sale_item_id"));
+
     private Sort resolveHistorySort(String sort) {
         String[] parts = sort.split(",");
         String field = parts[0].trim();
         boolean desc = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc");
 
         if (field.equalsIgnoreCase("occurredAt") || field.equalsIgnoreCase("occurred_at")) {
-            return desc ? Sort.by(Sort.Direction.DESC, "occurred_at")
-                        : Sort.by(Sort.Direction.ASC, "occurred_at");
+            Sort byDate = desc ? Sort.by(Sort.Direction.DESC, "occurred_at")
+                               : Sort.by(Sort.Direction.ASC, "occurred_at");
+            return byDate.and(HISTORY_TIEBREAK);
         }
-        return Sort.by(Sort.Direction.DESC, "occurred_at");
+        return Sort.by(Sort.Direction.DESC, "occurred_at").and(HISTORY_TIEBREAK);
     }
 
     private void validateAuthenticatedClient(Long authenticatedClientId) {

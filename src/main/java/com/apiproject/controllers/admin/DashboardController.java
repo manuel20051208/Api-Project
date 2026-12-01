@@ -7,13 +7,16 @@ import com.apiproject.services.admin.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.time.LocalDate;
 
 @Tag(name = "Admin Dashboard", description = "Dashboard analytics and metrics")
 @RestController
@@ -23,23 +26,32 @@ public class DashboardController {
 
     private final DashboardService dashboardService;
 
-    @Operation(summary = "get the data from the data base")
+    @Operation(summary = "Metricas del dashboard",
+            description = "from/to opcionales (yyyy-MM-dd, inclusivos). Sin parametros: 1 de enero del anio en curso hasta hoy. "
+                    + "Cada mes trae year porque el rango puede cruzar anios. from > to = 400.")
     @GetMapping("/get-data-dashboard")
-    public DashboardDTO getDashboardData(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
-        return dashboardService.getDashboard(authenticatedUser.id());
+    public DashboardDTO getDashboardData(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return dashboardService.getDashboard(authenticatedUser.id(), from, to);
     }
 
     @Operation(summary = "download the dashboard report in excel format")
     @GetMapping("/excel")
     public ResponseEntity<byte[]> downloadExcelReport(
-            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) throws IOException {
-        return dashboardService.downloadReport(authenticatedUser.id(), FileTypes.EXCEL);
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) throws IOException {
+        return dashboardService.downloadReport(authenticatedUser.id(), FileTypes.EXCEL, from, to);
     }
 
     @Operation(summary = "download the dashboard report in pdf format")
     @GetMapping("/pdf")
     public ResponseEntity<byte[]> downloadPdfReport(
-            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) throws IOException {
-        return dashboardService.downloadReport(authenticatedUser.id(), FileTypes.PDF);
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) throws IOException {
+        return dashboardService.downloadReport(authenticatedUser.id(), FileTypes.PDF, from, to);
     }
 }

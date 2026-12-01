@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -37,17 +38,23 @@ public class DashboardService {
     private final RankingsService rankingsService;
     private final ReportServiceFactory reportServiceFactory;
 
+    /**
+     * Dashboard en un rango de fechas (inclusivo por dia). Sin from/to = 1 de enero del anio
+     * en curso hasta hoy, que es lo que mostraba antes. from > to = 400.
+     */
     @Transactional(readOnly = true)
-    @Cacheable(value = CacheConstants.DASHBOARD, key = "#userId")
-    public DashboardDTO getDashboard(Long userId) {
+    @Cacheable(value = CacheConstants.DASHBOARD, key = "#userId + '-' + #from + '-' + #to")
+    public DashboardDTO getDashboard(Long userId, LocalDate from, LocalDate to) {
+        MetricsDateRange range = MetricsDateRange.forDashboard(from, to);
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User not found");
         }
 
-        List<DashboardProjection> rows = dashboardRepository.findByUserId(userId);
+        List<DashboardProjection> rows = dashboardRepository.findByUserIdBetween(
+                userId, range.fromInclusive(), range.toExclusive());
         Page<ClientSummaryProjection> showLatestSales = clientsSummaryViewService.showAllForDashBoard(userId);
 
-        if (rows.isEmpty()) return new DashboardDTO();
+        if (rows.isEmpty()) return new DashboardDTO(range.from(), range.to());
 
         BigDecimal totalSales = rows.getFirst().getTotalSales();
         Long totalProducts = rows.getFirst().getTotalProducts();
@@ -58,24 +65,32 @@ public class DashboardService {
                         d.getMonthName(),
                         d.getMonthlyTotal(),
                         d.getNumberOfProducts(),
-                        d.getCountClients()
+                        d.getCountClients(),
+                        d.getSalesYear()
                 ))
                 .toList();
-        return new DashboardDTO(totalSales, totalProducts, totalClients, list, showLatestSales);
+        return new DashboardDTO(totalSales, totalProducts, totalClients, list, showLatestSales,
+                range.from(), range.to());
     }
 
+    /** Filas de los reportes. Sin from/to = todo el historico; con alguno, solo ese rango. */
     @Transactional(readOnly = true)
-    public List<ReportDashboardProjection> getReportData(Long userId) {
+    public List<ReportDashboardProjection> getReportData(Long userId, LocalDate from, LocalDate to) {
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User not found");
         }
-        return reportDashboardRepository.findAllDashboard(userId);
+        if (MetricsDateRange.isEmpty(from, to)) {
+            return reportDashboardRepository.findAllDashboard(userId);
+        }
+        MetricsDateRange range = MetricsDateRange.openStart(from, to);
+        return reportDashboardRepository.findAllDashboardBetween(userId, range.fromInclusive(), range.toExclusive());
     }
 
     @Transactional(readOnly = true)
-    public ResponseEntity<byte[]> downloadReport(Long userId, FileTypes type) throws IOException {
+    public ResponseEntity<byte[]> downloadReport(Long userId, FileTypes type,
+                                                 LocalDate from, LocalDate to) throws IOException {
         ReportService reportService = reportServiceFactory.getService(type);
-        List<ReportDashboardProjection> data = getReportData(userId);
+        List<ReportDashboardProjection> data = getReportData(userId, from, to);
         byte[] file = reportService.export(data);
 
         HttpHeaders headers = new HttpHeaders();
@@ -90,11 +105,11 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public List<TheThreeBestClients> getBestClients(Long userId) {
-        return rankingsService.getBestClients(userId);
+        return rankingsService.getBestClients(userId, null, null);
     }
 
     @Transactional(readOnly = true)
     public List<TheThreeBestProducts> getBestProducts(Long userId) {
-        return rankingsService.getBestProducts(userId);
+        return rankingsService.getBestProducts(userId, null, null);
     }
 }

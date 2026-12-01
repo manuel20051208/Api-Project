@@ -231,7 +231,8 @@ public class SaleService {
      */
     private void evictAdminCaches(Long adminId) {
         if (adminId == null) return;
-        evictIfPresent(CacheConstants.DASHBOARD, adminId);
+        // DASHBOARD usa key userId-from-to (rango de fechas): se limpia completa
+        clearIfPresent(CacheConstants.DASHBOARD);
         evictIfPresent(CacheConstants.DASHBOARD_CLIENTS, adminId);
         // SALES ahora usa keys con prefijo y paginación ('sales-'/'dashboard-' + userId + page + size),
         // por eso se limpia la cache completa y no una key puntual.

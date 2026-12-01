@@ -130,6 +130,7 @@ public class SaleCancellationService {
 
     @Transactional
     @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
             @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
             @CacheEvict(value = CacheConstants.DASHBOARD_CLIENTS, allEntries = true),
             @CacheEvict(value = CacheConstants.CLIENTS, allEntries = true),

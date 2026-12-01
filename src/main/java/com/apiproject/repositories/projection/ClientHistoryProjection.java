@@ -24,4 +24,6 @@ public interface ClientHistoryProjection {
     String getCuponCode();
     String getState();
     LocalDateTime getOccurredAt();
+    /** NEW | SECOND_HAND: indica si saleId es de /api/sale o de /api/sh-sale. */
+    String getSaleType();
 }

@@ -47,6 +47,8 @@ public class ShSaleService {
 
     @Transactional
     @Caching(evict = {
+            // el historial del cliente incluye segunda mano desde V16
+            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
             @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
             @CacheEvict(value = CacheConstants.SALES, allEntries = true),
             @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),

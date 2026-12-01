@@ -7,11 +7,14 @@ import com.apiproject.services.admin.RankingsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Tag(name = "Rankings", description = "Top clients and products rankings")
@@ -22,17 +25,23 @@ public class RankingsController {
 
     private final RankingsService rankingsService;
 
-    @Operation(summary = "Get the top 3 best clients by number of purchases")
+    @Operation(summary = "Get the top 3 best clients by number of purchases",
+            description = "from/to opcionales (yyyy-MM-dd, inclusivos). Sin ellos: historico completo (vista materializada, refresco cada 5 min).")
     @GetMapping("/best-clients")
     public List<TheThreeBestClients> getBestClients(
-            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
-        return rankingsService.getBestClients(authenticatedUser.id());
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return rankingsService.getBestClients(authenticatedUser.id(), from, to);
     }
 
-    @Operation(summary = "Get the top 3 best products by number of purchases")
+    @Operation(summary = "Get the top 3 best products by number of purchases",
+            description = "from/to opcionales (yyyy-MM-dd, inclusivos). Sin ellos: historico completo (vista materializada, refresco cada 5 min).")
     @GetMapping("/best-products")
     public List<TheThreeBestProducts> getBestProducts(
-            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
-        return rankingsService.getBestProducts(authenticatedUser.id());
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return rankingsService.getBestProducts(authenticatedUser.id(), from, to);
     }
 }

@@ -170,6 +170,8 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 | `GET /notification/stream` (SSE) · `GET /notification?sinceId=` · `/unread-count` · `PATCH /{id}/read` · `/read-all` | ADMIN | V15: notificaciones post-commit de compras (VENTA_NUEVA, CLIENTE_NUEVO, STOCK_BAJO) |
 
 > V13: dashboard, rankings (`productType` NEW/SECOND_HAND), `clients_summary` y reportes Excel/PDF (`sale_type`) unen ventas normales + segunda mano.
+> V16: `view_of_sales` (`/api/sales-items/*`) y `view_of_client_history` (`/client/user-payments`) también unen segunda mano; columna nueva `saleType` (`NEW`/`SECOND_HAND`) porque los ids de ítem/venta chocan entre tablas.
+> Rango de fechas: `get-data-dashboard`, `excel`, `pdf`, `/api/rankings/best-clients|best-products` aceptan `from`/`to` opcionales (`yyyy-MM-dd`, inclusivos; `from > to` = 400; helper `services/admin/MetricsDateRange`). Sin parámetros: dashboard = 1-ene del año en curso..hoy; rankings = materializadas (histórico); reportes = todo. Con rango, rankings consultan en vivo las tablas.
 | `GET /sh-product/my` · `GET /sh-product/{id}` | ADMIN | Productos SH propios |
 | `POST /sh-product/saveShProduct` · `/deleteSafe` · `PUT /update/{id}` | ADMIN | CRUD SH (body = entidad; response DTO) |
 | `POST /sh-product-images/upload/{productId}` · `GET /{productId}` · `DELETE /{imageId}` | ADMIN/Público | Imágenes SH (Cloudinary folder `secondhand`) |
@@ -187,7 +189,7 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 ```
 response: `{ saleId, saleIds, clientId, totalAmount, createdAt, items:[{ productId, productName, quantity, unitPrice, subtotal }] }`.
 **Producto** response: `{ id, name, price, stock, category, description, active, userAdminId, images:[{ id, fileName, displayOrder, url }] }`.
-**Dashboard**: `{ totalSales, totalProducts, totalClients, monthlyData:[{ monthName, monthlyTotal, numberOfProducts, countClients }], showLatestSales }`.
+**Dashboard**: `{ totalSales, totalProducts, totalClients, monthlyData:[{ monthName, monthlyTotal, numberOfProducts, countClients, year }], showLatestSales, from, to }` (la query va sobre las tablas con el rango, no sobre `view_of_dashboard`).
 
 > Payloads completos de cada endpoint en `docs/Endpoints API.md` y `API_FRONTEND_CONSUMPTION.txt`.
 
@@ -237,10 +239,10 @@ El esquema se gestiona con **Flyway** (única fuente de verdad): migraciones ver
 ### 7.3 Vistas SQL (claves del "cómo funciona")
 | Vista | Para qué |
 |---|---|
-| `view_of_sales` | Historial de ventas (`sales-items/*`) |
+| `view_of_sales` | Historial de ventas (`sales-items/*`), normal + SH con `sale_type` (V16) |
 | `view_of_dashboard` | Métricas mensuales del año en curso (dashboard) |
 | `clients_summary` | Resumen de clientes (`client-show-summary/*`, dashboard) |
-| `view_of_client_history` | Historial de compras del cliente (`/client/user-payments`) |
+| `view_of_client_history` | Historial de compras del cliente (`/client/user-payments`), normal + SH con `sale_type` (V16) |
 | `report_view_dashboard` | Datos de reportes Excel/PDF |
 
 Índices optimizados: `idx_sale_items_client_date` y `idx_sale_items_product_date` para paginación por cliente/producto + fecha.

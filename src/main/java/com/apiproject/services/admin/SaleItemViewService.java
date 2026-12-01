@@ -66,6 +66,8 @@ public class SaleItemViewService {
 
     private Sort latestSalesSort() {
         return Sort.by(Sort.Direction.DESC, "date")
-                .and(Sort.by(Sort.Direction.DESC, "id"));
+                .and(Sort.by(Sort.Direction.DESC, "id"))
+                // desempate estable: el mismo id puede existir en NEW y SECOND_HAND
+                .and(Sort.by(Sort.Direction.ASC, "sale_type"));
     }
 }

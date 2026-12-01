@@ -114,7 +114,9 @@ class SecondHandMetricsViewsTest {
                                              ELSE now() - INTERVAL '1 month' END)
                 """, clientId, adminId);
 
-        List<DashboardProjection> rows = dashboardRepository.findByUserId(adminId);
+        List<DashboardProjection> rows = dashboardRepository.findByUserIdBetween(adminId,
+                java.time.LocalDate.now().withDayOfYear(1).atStartOfDay(),
+                java.time.LocalDate.now().plusDays(1).atStartOfDay());
         DashboardProjection first = rows.getFirst();
         assertEquals(0, new BigDecimal("230.00").compareTo(first.getTotalSales()));
         assertEquals(1L, first.getTotalProducts());  // catalogo de 1 producto, no 1 x meses

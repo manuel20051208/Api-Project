@@ -56,6 +56,17 @@ public class UserController {
         return userService.modifyData(authenticatedUser.id(), request);
     }
 
+    @Operation(summary = "Cambiar la contrasena del admin autenticado",
+            description = "Body { currentPassword, newPassword } (min 8). 204 si cambia; 400 si la actual no "
+                    + "coincide, falta un campo o la nueva es corta/igual. Cierra todas sus sesiones (refresh tokens).")
+    @PatchMapping("/change-password")
+    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    public void changePassword(
+            @RequestBody com.apiproject.DTOs.Auth.ChangePasswordRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        userService.changePassword(authenticatedUser.id(), request);
+    }
+
     @Operation(summary = "Fijar la ubicacion de la tienda",
             description = "Body { latitude, longitude, address? } en grados decimales (WGS84). Con ubicacion, "
                     + "la tienda aparece en GET /api/stores/nearby. 400 si faltan o estan fuera de rango.")

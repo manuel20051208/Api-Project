@@ -131,6 +131,39 @@ public class UserService {
     }
 
     /**
+     * Cambia la contrasena del admin autenticado: pide la actual (400 si no coincide), la nueva
+     * con minimo 8 caracteres y distinta de la actual. Errores en 400 (no 401) para que el front
+     * no cierre la sesion. Al cambiarla se revocan todos sus refresh tokens.
+     */
+    @Transactional
+    public void changePassword(Long id, com.apiproject.DTOs.Auth.ChangePasswordRequestDTO request) {
+        if (request == null || !org.springframework.util.StringUtils.hasText(request.currentPassword())
+                || !org.springframework.util.StringUtils.hasText(request.newPassword())) {
+            throw new ResponseStatusException(BAD_REQUEST, "currentPassword y newPassword son obligatorios");
+        }
+        if (request.newPassword().length() < MIN_PASSWORD_LENGTH) {
+            throw new ResponseStatusException(BAD_REQUEST,
+                    "La nueva contrasena debe tener al menos " + MIN_PASSWORD_LENGTH + " caracteres");
+        }
+        UserAdmin admin = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        if (!org.springframework.util.StringUtils.hasText(admin.getPassword())) {
+            throw new ResponseStatusException(BAD_REQUEST,
+                    "Tu cuenta inicia sesion con Google y no tiene contrasena local");
+        }
+        if (!passwordEncoder.matches(request.currentPassword(), admin.getPassword())) {
+            throw new ResponseStatusException(BAD_REQUEST, "La contrasena actual no es correcta");
+        }
+        if (passwordEncoder.matches(request.newPassword(), admin.getPassword())) {
+            throw new ResponseStatusException(BAD_REQUEST, "La nueva contrasena debe ser distinta de la actual");
+        }
+        userRepository.updatePasswordById(id, passwordEncoder.encode(request.newPassword()));
+        refreshTokenService.revokeAll(id, "ADMIN");
+    }
+
+    private static final int MIN_PASSWORD_LENGTH = 8;
+
+    /**
      * Fija la ubicacion de la tienda del admin autenticado (V17): lat/lng obligatorias y en
      * rango (400 si no), redondeadas a 6 decimales; address opcional (vacio = null, max 255).
      * Refresca el perfil y evicta la ficha publica de la tienda.

@@ -50,6 +50,9 @@ class UserServiceTest {
     @Mock
     private Cache cache;
 
+    @Mock
+    private com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+
     @InjectMocks
     private UserService userService;
 
@@ -202,4 +205,32 @@ class UserServiceTest {
         verify(userRepository, never()).existsByEmailAndIdNot(anyString(), anyLong());
     }
 
+
+    @Test
+    void changePassword_conLaActualCorrecta_guardaLaNuevaYRevocaSesiones() {
+        UserAdmin admin = UserAdmin.builder().id(7L).email("a@b.co").password("HASH").build();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(admin));
+        when(passwordEncoder.matches("vieja-clave", "HASH")).thenReturn(true);
+        when(passwordEncoder.matches("nueva-clave", "HASH")).thenReturn(false);
+        when(passwordEncoder.encode("nueva-clave")).thenReturn("NEW_HASH");
+
+        userService.changePassword(7L, new com.apiproject.DTOs.Auth.ChangePasswordRequestDTO("vieja-clave", "nueva-clave"));
+
+        verify(userRepository).updatePasswordById(7L, "NEW_HASH");
+        verify(refreshTokenService).revokeAll(7L, "ADMIN");
+    }
+
+    @Test
+    void changePassword_conLaActualIncorrecta_es400YNoGuarda() {
+        UserAdmin admin = UserAdmin.builder().id(7L).email("a@b.co").password("HASH").build();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(admin));
+        when(passwordEncoder.matches("otra-clave", "HASH")).thenReturn(false);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> userService.changePassword(7L,
+                new com.apiproject.DTOs.Auth.ChangePasswordRequestDTO("otra-clave", "nueva-clave")));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(userRepository, never()).updatePasswordById(any(), any());
+        verifyNoInteractions(refreshTokenService);
+    }
 }

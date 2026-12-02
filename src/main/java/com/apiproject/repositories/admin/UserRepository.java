@@ -24,7 +24,7 @@ public interface UserRepository extends JpaRepository<UserAdmin, Long> {
 
     UserAdmin save (@NonNull UserAdmin userAdmin);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Transactional
     @Query("UPDATE UserAdmin u SET u.password = :password WHERE u.id = :id")
     void updatePasswordById(@Param("id") Long id, @Param("password") String password);

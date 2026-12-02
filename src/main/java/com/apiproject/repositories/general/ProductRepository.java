@@ -46,6 +46,19 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("SELECT DISTINCT p FROM Product p JOIN FETCH p.images WHERE p.active = true AND LOWER(p.category) = LOWER(:category) ORDER BY p.name ASC")
     List<Product> findAllByCategoryIgnoreCaseWithImages(@Param("category") String category);
 
+    /** Pagina de ids del catalogo por categoria (activos con imagen); las imagenes se cargan aparte. */
+    @Query(value = """
+            SELECT p.id FROM Product p
+            WHERE p.active = true AND LOWER(p.category) = LOWER(:category)
+              AND EXISTS (SELECT 1 FROM ProductImage i WHERE i.product = p)
+            ORDER BY p.name ASC, p.id ASC
+            """, countQuery = """
+            SELECT COUNT(p) FROM Product p
+            WHERE p.active = true AND LOWER(p.category) = LOWER(:category)
+              AND EXISTS (SELECT 1 FROM ProductImage i WHERE i.product = p)
+            """)
+    Page<Long> findActiveIdsByCategory(@Param("category") String category, Pageable pageable);
+
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.images WHERE LOWER(p.name) = LOWER(:name)")
     Optional<Product> findByNameIgnoreCaseWithImages(@Param("name") String name);
 

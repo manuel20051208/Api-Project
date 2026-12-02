@@ -1,5 +1,7 @@
 package com.apiproject.services.general;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.ShProductCardResponseDTO;
 import com.apiproject.DTOs.General.ShProductResponseDTO;
 import com.apiproject.entities.admin.UserAdmin;
@@ -26,18 +28,16 @@ public class SecondHandProductService {
 
     /** Catalogo publico de productos de segunda mano activos (una fila por producto, con primera imagen). */
     @Transactional(readOnly = true)
-    public List<ShProductCardResponseDTO> findActiveCatalog(String category, String search) {
-        return secondHandProductRepository.findActiveCatalogCards(
-                        normalize(category), normalize(search)).stream()
-                .map(ShProductCardResponseDTO::fromProjection)
-                .toList();
+    /** Catalogo publico: solo activos con al menos una imagen. */
+    public Page<ShProductCardResponseDTO> findActiveCatalog(String category, String search, Pageable pageable) {
+        return secondHandProductRepository.findActiveCatalogCards(normalize(category), normalize(search), pageable)
+                .map(ShProductCardResponseDTO::fromProjection);
     }
 
     @Transactional(readOnly = true)
-    public List<ShProductCardResponseDTO> findAllByOwner(Long adminId, String search) {
-        return secondHandProductRepository.findAdminCards(adminId, normalize(search)).stream()
-                .map(ShProductCardResponseDTO::fromProjection)
-                .toList();
+    public Page<ShProductCardResponseDTO> findAllByOwner(Long adminId, String search, Pageable pageable) {
+        return secondHandProductRepository.findAdminCards(adminId, normalize(search), pageable)
+                .map(ShProductCardResponseDTO::fromProjection);
     }
 
     @Transactional(readOnly = true)

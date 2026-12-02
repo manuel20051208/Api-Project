@@ -1,5 +1,7 @@
 package com.apiproject.controllers.general;
 
+import com.apiproject.controllers.support.Paging;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.ShProductCardResponseDTO;
 import com.apiproject.DTOs.General.ShProductResponseDTO;
 import com.apiproject.entities.general.SecondHandProduct;
@@ -22,22 +24,29 @@ import java.util.List;
 public class ShProductController {
     private final SecondHandProductService secondHandProductService;
 
-    @Operation(summary = "Catalogo activo de productos de segunda mano (filtros opcionales category/search)")
+    @Operation(summary = "Catalogo activo de segunda mano, solo con imagen (filtros opcionales category/search)",
+            description = "Sin page/size: array completo. Con page (base 0) y/o size (1..100, default 20): Page.")
     @GetMapping("/search/active")
-    public List<ShProductCardResponseDTO> getActiveCatalog(
+    public Object getActiveCatalog(
             @RequestParam(required = false) String category,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return secondHandProductService.findActiveCatalog(category, search);
+        Pageable pageable = Paging.of(page, size);
+        return Paging.body(secondHandProductService.findActiveCatalog(category, search, pageable), pageable);
     }
 
     @Operation(summary = "Productos de segunda mano del admin autenticado (incluye inactivos)")
     @GetMapping("/my")
-    public List<ShProductCardResponseDTO> findAllByOwner(
+    public Object findAllByOwner(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return secondHandProductService.findAllByOwner(authenticatedUser.id(), search);
+        Pageable pageable = Paging.of(page, size);
+        return Paging.body(secondHandProductService.findAllByOwner(authenticatedUser.id(), search, pageable), pageable);
     }
 
     @Operation(summary = "Detalle de un producto de segunda mano propio")

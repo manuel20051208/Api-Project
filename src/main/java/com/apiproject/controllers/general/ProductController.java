@@ -1,5 +1,7 @@
 package com.apiproject.controllers.general;
 
+import com.apiproject.controllers.support.Paging;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.Admin.UserAdminDTO;
 import com.apiproject.DTOs.General.ProductResponseDTO;
 import com.apiproject.entities.general.Product;
@@ -75,9 +77,15 @@ public class ProductController {
             @ApiResponse(responseCode = "200", description = "Lista de productos de la categoria")
     })
     @GetMapping("/search/category/{category}")
-    public ResponseEntity<List<ProductResponseDTO>> getProductsByCategory(@PathVariable String category) {
-        List<ProductResponseDTO> search = productService.findAllByCategoryIgnoreCase(category);
-        return ResponseEntity.ok(search);
+    public ResponseEntity<Object> getProductsByCategory(
+            @PathVariable String category,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        Pageable pageable = Paging.of(page, size);
+        if (pageable.isUnpaged()) {
+            return ResponseEntity.ok(productService.findAllByCategoryIgnoreCase(category)); // array (cacheado)
+        }
+        return ResponseEntity.ok(productService.findPageByCategory(category, pageable));
     }
 
     @Operation(

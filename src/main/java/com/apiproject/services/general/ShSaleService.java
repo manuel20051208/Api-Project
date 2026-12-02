@@ -191,14 +191,16 @@ public class ShSaleService {
 
     /** Historial de compras segunda mano del cliente autenticado. */
     @Transactional(readOnly = true)
-    public List<com.apiproject.repositories.projection.ShSaleHistoryProjection> clientHistory(Long authenticatedClientId) {
-        return shSaleItemRepository.findClientHistory(authenticatedClientId);
+    public org.springframework.data.domain.Page<com.apiproject.repositories.projection.ShSaleHistoryProjection> clientHistory(
+            Long authenticatedClientId, org.springframework.data.domain.Pageable pageable) {
+        return shSaleItemRepository.findClientHistory(authenticatedClientId, pageable);
     }
 
     /** Historial de ventas segunda mano para un admin (opcionalmente filtrado por cliente). */
     @Transactional(readOnly = true)
-    public List<com.apiproject.repositories.projection.ShSaleHistoryProjection> adminHistory(Long adminId, Long clientId) {
-        return shSaleItemRepository.findAdminHistory(adminId, clientId);
+    public org.springframework.data.domain.Page<com.apiproject.repositories.projection.ShSaleHistoryProjection> adminHistory(
+            Long adminId, Long clientId, org.springframework.data.domain.Pageable pageable) {
+        return shSaleItemRepository.findAdminHistory(adminId, clientId, pageable);
     }
 
     // ================= Helpers =================

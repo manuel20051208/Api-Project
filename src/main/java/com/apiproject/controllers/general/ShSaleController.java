@@ -1,5 +1,7 @@
 package com.apiproject.controllers.general;
 
+import com.apiproject.controllers.support.Paging;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.CancelSaleRequestDTO;
 import com.apiproject.DTOs.General.CancelSaleResponseDTO;
 import com.apiproject.DTOs.General.ShPurchaseRequestDTO;
@@ -59,18 +61,24 @@ public class ShSaleController {
 
     @Operation(summary = "Historial de compras segunda mano del cliente autenticado")
     @GetMapping("/client")
-    public ResponseEntity<List<ShSaleHistoryProjection>> clientHistory(
-            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    public ResponseEntity<Object> clientHistory(
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return ResponseEntity.ok(shSaleService.clientHistory(authenticatedUser.id()));
+        Pageable pageable = Paging.of(page, size);
+        return ResponseEntity.ok(Paging.body(shSaleService.clientHistory(authenticatedUser.id(), pageable), pageable));
     }
 
     @Operation(summary = "Historial de ventas segunda mano del admin autenticado (filtro opcional clientId)")
     @GetMapping("/admin")
-    public ResponseEntity<List<ShSaleHistoryProjection>> adminHistory(
+    public ResponseEntity<Object> adminHistory(
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
-            @RequestParam(required = false) Long clientId
+            @RequestParam(required = false) Long clientId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return ResponseEntity.ok(shSaleService.adminHistory(authenticatedUser.id(), clientId));
+        Pageable pageable = Paging.of(page, size);
+        return ResponseEntity.ok(Paging.body(shSaleService.adminHistory(authenticatedUser.id(), clientId, pageable), pageable));
     }
 }

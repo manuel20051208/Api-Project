@@ -1,5 +1,7 @@
 package com.apiproject.repositories.general;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.entities.general.SecondHandProduct;
 import com.apiproject.repositories.projection.ShProductCardProjection;
 import jakarta.transaction.Transactional;
@@ -29,7 +31,7 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
                    i.url AS image_url
             FROM secondhand_product p
                      JOIN users u ON u.id = p.id_users
-                     LEFT JOIN LATERAL (
+                     JOIN LATERAL (
                          SELECT si.url
                          FROM secondhand_product_images si
                          WHERE si.product_id = p.id
@@ -41,10 +43,18 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
               AND (:category IS NULL OR LOWER(p.category) = LOWER(:category))
               AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')
             ORDER BY p.id DESC
+            """, countQuery = """
+            SELECT COUNT(*) FROM secondhand_product p
+                     JOIN users u ON u.id = p.id_users
+            WHERE p.active = TRUE
+              AND EXISTS (SELECT 1 FROM secondhand_product_images si WHERE si.product_id = p.id AND si.url IS NOT NULL)
+              AND (:category IS NULL OR LOWER(p.category) = LOWER(:category))
+              AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')
             """, nativeQuery = true)
-    List<ShProductCardProjection> findActiveCatalogCards(
+    Page<ShProductCardProjection> findActiveCatalogCards(
             @Param("category") String category,
-            @Param("search") String search);
+            @Param("search") String search,
+            Pageable pageable);
 
     @Query(value = """
             SELECT p.id,
@@ -71,10 +81,16 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
             WHERE p.id_users = :adminId
               AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')
             ORDER BY p.id DESC
+            """, countQuery = """
+            SELECT COUNT(*) FROM secondhand_product p
+                     JOIN users u ON u.id = p.id_users
+            WHERE p.id_users = :adminId
+              AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')
             """, nativeQuery = true)
-    List<ShProductCardProjection> findAdminCards(
+    Page<ShProductCardProjection> findAdminCards(
             @Param("adminId") Long adminId,
-            @Param("search") String search);
+            @Param("search") String search,
+            Pageable pageable);
 
     @Query(value = "SELECT * FROM secondhand_product WHERE id IN (:ids) FOR UPDATE", nativeQuery = true)
     List<SecondHandProduct> findAllByIdInForUpdate(@Param("ids") List<Long> ids);

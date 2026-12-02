@@ -1,5 +1,7 @@
 package com.apiproject.repositories.general;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.entities.general.ShSalesItem;
 import com.apiproject.repositories.projection.ShSaleHistoryProjection;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -35,8 +37,11 @@ public interface ShSaleItemRepository extends JpaRepository<ShSalesItem, Long> {
                      LEFT JOIN secondhand_cupons cu ON cu.id = s.cupon_id
             WHERE si.client_id = :clientId
             ORDER BY COALESCE(si.date, s.created_at) DESC, si.id DESC
+            """, countQuery = """
+            SELECT COUNT(*) FROM sh_sales_item si JOIN sh_sales s ON s.id = si.sh_sale_id
+            WHERE si.client_id = :clientId
             """, nativeQuery = true)
-    List<ShSaleHistoryProjection> findClientHistory(@Param("clientId") Long clientId);
+    Page<ShSaleHistoryProjection> findClientHistory(@Param("clientId") Long clientId, Pageable pageable);
 
     @Query(value = """
             SELECT si.id,
@@ -59,8 +64,13 @@ public interface ShSaleItemRepository extends JpaRepository<ShSalesItem, Long> {
             WHERE s.user_id = :adminId
               AND (:clientId IS NULL OR si.client_id = :clientId)
             ORDER BY COALESCE(si.date, s.created_at) DESC, si.id DESC
+            """, countQuery = """
+            SELECT COUNT(*) FROM sh_sales_item si JOIN sh_sales s ON s.id = si.sh_sale_id
+            WHERE s.user_id = :adminId
+              AND (:clientId IS NULL OR si.client_id = :clientId)
             """, nativeQuery = true)
-    List<ShSaleHistoryProjection> findAdminHistory(
+    Page<ShSaleHistoryProjection> findAdminHistory(
             @Param("adminId") Long adminId,
-            @Param("clientId") Long clientId);
+            @Param("clientId") Long clientId,
+            Pageable pageable);
 }

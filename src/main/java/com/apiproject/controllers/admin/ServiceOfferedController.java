@@ -1,5 +1,7 @@
 package com.apiproject.controllers.admin;
 
+import com.apiproject.controllers.support.Paging;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.Admin.ServiceRequestDTO;
 import com.apiproject.DTOs.Admin.ServiceResponseDTO;
 import com.apiproject.security.AuthenticatedUser;
@@ -31,17 +33,23 @@ public class ServiceOfferedController {
 
     @Operation(summary = "Listar los servicios del admin autenticado")
     @GetMapping("/my")
-    public List<ServiceResponseDTO> findAllByOwner(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
-        return serviceOfferedService.findAllByOwner(authenticatedUser.id());
+    public Object findAllByOwner(@AuthenticationPrincipal AuthenticatedUser authenticatedUser,
+                                 @RequestParam(required = false) Integer page,
+                                 @RequestParam(required = false) Integer size) {
+        Pageable pageable = Paging.of(page, size);
+        return Paging.body(serviceOfferedService.findAllByOwner(authenticatedUser.id(), pageable), pageable);
     }
 
     @Operation(summary = "Catalogo publico de servicios de una tienda por id del admin")
     @GetMapping("/catalog/{ownerId}")
-    public List<ServiceResponseDTO> findCatalog(
+    public Object findCatalog(
             @PathVariable Long ownerId,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size
     ) {
-        return serviceOfferedService.findCatalog(ownerId, search);
+        Pageable pageable = Paging.of(page, size);
+        return Paging.body(serviceOfferedService.findCatalog(ownerId, search, pageable), pageable);
     }
 
     @Operation(summary = "Actualizar un servicio del admin autenticado")

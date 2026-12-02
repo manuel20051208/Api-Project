@@ -1,5 +1,7 @@
 package com.apiproject.services.admin;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.Admin.ServiceRequestDTO;
 import com.apiproject.DTOs.Admin.ServiceResponseDTO;
 import com.apiproject.entities.admin.ServiceOffered;
@@ -32,18 +34,16 @@ public class ServiceOfferedService {
     }
 
     @Transactional(readOnly = true)
-    public List<ServiceResponseDTO> findAllByOwner(Long adminId) {
-        return serviceOfferedRepository.findAllByOwner(adminId).stream()
-                .map(ServiceResponseDTO::fromEntity)
-                .toList();
+    public Page<ServiceResponseDTO> findAllByOwner(Long adminId, Pageable pageable) {
+        return serviceOfferedRepository.findAllByOwner(adminId, pageable)
+                .map(ServiceResponseDTO::fromEntity);
     }
 
     /** Catalogo publico de servicios de una tienda (por id del admin). */
     @Transactional(readOnly = true)
-    public List<ServiceResponseDTO> findCatalog(Long ownerId, String search) {
-        return serviceOfferedRepository.findCatalogByOwner(ownerId, normalizeSearch(search)).stream()
-                .map(ServiceResponseDTO::fromEntity)
-                .toList();
+    public Page<ServiceResponseDTO> findCatalog(Long ownerId, String search, Pageable pageable) {
+        return serviceOfferedRepository.findCatalogByOwner(ownerId, normalizeSearch(search), pageable)
+                .map(ServiceResponseDTO::fromEntity);
     }
 
     @Transactional

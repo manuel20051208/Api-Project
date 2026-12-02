@@ -64,6 +64,19 @@ public class ProductService {
                 .toList();
     }
 
+    /** Catalogo por categoria paginado en la BD: pagina de ids y luego sus imagenes (sin JOIN FETCH paginado). */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<ProductResponseDTO> findPageByCategory(
+            String category, org.springframework.data.domain.Pageable pageable) {
+        org.springframework.data.domain.Page<Long> ids = productRepository.findActiveIdsByCategory(category, pageable);
+        if (ids.isEmpty()) {
+            return ids.map(id -> null);
+        }
+        java.util.Map<Long, Product> byId = productRepository.findAllWithImagesByIdIn(ids.getContent()).stream()
+                .collect(java.util.stream.Collectors.toMap(Product::getId, java.util.function.Function.identity()));
+        return ids.map(id -> ProductResponseDTO.fromEntity(byId.get(id)));
+    }
+
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.PRODUCT_BY_ID, key = "#id", sync = true)
     public List<ProductResponseDTO> findAllById(Long id) {

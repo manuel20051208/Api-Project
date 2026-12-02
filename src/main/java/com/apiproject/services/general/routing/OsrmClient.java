@@ -5,13 +5,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -46,15 +45,16 @@ public class OsrmClient {
                       @Value("${app.routing.osrm.connect-timeout-ms:3000}") long connectTimeoutMs,
                       @Value("${app.routing.osrm.read-timeout-ms:6000}") long readTimeoutMs,
                       @Value("${app.routing.osrm.user-agent:BizAdmin-API/1.0 (store routes)}") String userAgent) {
-        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
-                .followRedirects(HttpClient.Redirect.NORMAL)
-                .build());
+        // HttpURLConnection y no el cliente JDK: con este, Spring 7 pide gzip y al descomprimir la
+        // respuesta de OSRM falla ("ZipException: incorrect header check"). Asi no se pide compresion.
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofMillis(connectTimeoutMs));
         factory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
         // RestClient.builder() propio: el proyecto no trae el auto-config de RestClient de Boot 4.
         RestClient.Builder base = RestClient.builder()
                 .requestFactory(factory)
-                .defaultHeader("User-Agent", userAgent);
+                .defaultHeader("User-Agent", userAgent)
+                .defaultHeader("Accept-Encoding", "identity");
         clients.put(TravelMode.DRIVING, base.clone().baseUrl(stripSlash(drivingUrl)).build());
         clients.put(TravelMode.WALKING, base.clone().baseUrl(stripSlash(walkingUrl)).build());
         clients.put(TravelMode.CYCLING, base.clone().baseUrl(stripSlash(cyclingUrl)).build());

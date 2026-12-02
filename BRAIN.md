@@ -165,7 +165,7 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 | `GET /favorites/my?page=&size=` · `GET /favorites/my/ids` | CLIENT | Mis favoritos (V12 `product_favorites`) paginados con primera imagen / solo ids |
 | `PUT /favorites/{productId}` · `DELETE /favorites/{productId}` | CLIENT | Marcar (201/204, 404 si inactivo) / quitar favorito, idempotentes |
 
-| `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/logout-all` | publico / Bearer | V14: refresh token rotado (login/registro devuelven `refreshToken`), logout revoca el JWT por `jti` |
+| `POST /auth/refresh` · `POST /auth/logout` · `POST /auth/logout-all` | publico / publico (revoca con el refreshToken del body, aunque el access haya vencido; siempre 204) / Bearer | V14: refresh token rotado (login/registro devuelven `refreshToken`), logout revoca el JWT por `jti` |
 
 | `GET /notification/stream` (SSE) · `GET /notification?sinceId=` · `/unread-count` · `PATCH /{id}/read` · `/read-all` | ADMIN | V15: notificaciones post-commit de compras (VENTA_NUEVA, CLIENTE_NUEVO, STOCK_BAJO) |
 

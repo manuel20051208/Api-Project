@@ -116,15 +116,18 @@ public class AuthController {
         return refreshTokenService.refresh(request == null ? null : request.refreshToken());
     }
 
-    @Operation(summary = "Cierra esta sesion: invalida el access token actual y, si viene, el refresh token")
+    @Operation(summary = "Cierra esta sesion: revoca el refresh token del body y, si viene vigente, el access token",
+            description = "Publico: funciona aunque el access token ya haya vencido (se autentica con el refreshToken). "
+                    + "Siempre 204, tambien si el refresh no existe o ya estaba revocado.")
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
-            @AuthenticationPrincipal AuthenticatedUser user,
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody(required = false) RefreshRequestDTO request) {
-        jwtService.parseTokenMeta(authorization.substring("Bearer ".length()))
-                .ifPresent(meta -> accessTokenDenylistService.revoke(meta.jti(), meta.expiresAt()));
-        refreshTokenService.revoke(request == null ? null : request.refreshToken(), user.id(), user.accountType());
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            jwtService.parseTokenMeta(authorization.substring("Bearer ".length()))
+                    .ifPresent(meta -> accessTokenDenylistService.revoke(meta.jti(), meta.expiresAt()));
+        }
+        refreshTokenService.revoke(request == null ? null : request.refreshToken());
         return ResponseEntity.noContent().build();
     }
 

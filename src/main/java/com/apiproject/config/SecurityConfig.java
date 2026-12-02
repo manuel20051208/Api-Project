@@ -87,13 +87,14 @@ public class SecurityConfig {
                                         "/api/client/login",
                                         "/api/client/register",
                                         "/api/auth/refresh", // el access token puede estar vencido: se autentica con el refresh
+                                        "/api/auth/logout",  // igual: revoca con el refresh aunque el access ya vencio
                                         "/api/auth/forgot-password", // quien olvido la contrasena no tiene sesion
                                         "/api/auth/reset-password",  // se autentica con el token del correo
                                         "/api/auth/oauth2/exchange", // se autentica con el codigo de la redireccion de Google
                                         "/api/auth/verify-email",    // se autentica con el token del correo
                                         "/api/auth/resend-verification" // quien no verifico no puede iniciar sesion
                                 ).permitAll()
-                                .requestMatchers("/api/auth/logout", "/api/auth/logout-all").authenticated()
+                                .requestMatchers("/api/auth/logout-all").authenticated()
                                 // Ficha pública de la tienda (el catálogo es público)
                                 .requestMatchers(HttpMethod.GET, "/api/client/*/admin").permitAll()
                                 // Vendedores cercanos: publico (el cliente manda sus coordenadas, no hay principal)

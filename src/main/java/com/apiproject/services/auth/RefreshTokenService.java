@@ -96,14 +96,17 @@ public class RefreshTokenService {
         return new RefreshResponseDTO(accessToken, newRefresh, current.getAccountType(), jwtService.getExpirationMs());
     }
 
-    /** Logout de esta sesion: revoca el refresh token si es del usuario (si no, no hace nada). */
+    /**
+     * Logout de esta sesion: revoca el refresh token. Tenerlo prueba que la sesion es de quien
+     * lo manda (igual que en /refresh), asi que no hace falta un access token vigente.
+     * Desconocido o ya revocado: no hace nada (logout idempotente).
+     */
     @Transactional
-    public void revoke(String rawRefreshToken, Long userId, String accountType) {
+    public void revoke(String rawRefreshToken) {
         if (!StringUtils.hasText(rawRefreshToken)) {
             return;
         }
         refreshTokenRepository.lockByHash(hash(rawRefreshToken.trim()))
-                .filter(t -> t.getUserId().equals(userId) && t.getAccountType().equals(accountType))
                 .filter(t -> t.getRevokedAt() == null)
                 .ifPresent(t -> t.setRevokedAt(LocalDateTime.now()));
     }

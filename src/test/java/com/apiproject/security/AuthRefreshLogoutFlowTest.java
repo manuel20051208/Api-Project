@@ -118,6 +118,24 @@ class AuthRefreshLogoutFlowTest {
     }
 
     @Test
+    void logout_conAccessVencidoOSinEl_igualRevocaElRefresh() throws Exception {
+        String refreshToken = login().get("refreshToken").asString();
+
+        int status = mvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer token.vencido.invalido")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                .andReturn().getResponse().getStatus();
+        assertEquals(204, status);
+        assertEquals(401, refresh(refreshToken).getResponse().getStatus(), "el refresh quedo revocado");
+
+        // sin header ni body, o con un refresh desconocido: igual 204 (idempotente)
+        assertEquals(204, mvc.perform(post("/api/auth/logout")).andReturn().getResponse().getStatus());
+        assertEquals(204, mvc.perform(post("/api/auth/logout").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refreshToken\":\"no-existe\"}")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
     void refreshInventado_401() throws Exception {
         assertEquals(401, refresh("no-existe").getResponse().getStatus());
         assertEquals(401, mvc.perform(post("/api/auth/refresh")).andReturn().getResponse().getStatus());

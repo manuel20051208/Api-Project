@@ -42,7 +42,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("SELECT DISTINCT p FROM Product p JOIN FETCH p.images WHERE p.active = true ORDER BY p.name ASC")
     List<Product> findAllActiveWithImages();
 
-    @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.images WHERE LOWER(p.category) = LOWER(:category)")
+    /** Catalogo publico por categoria: solo activos y con al menos una imagen (JOIN, no LEFT JOIN). */
+    @Query("SELECT DISTINCT p FROM Product p JOIN FETCH p.images WHERE p.active = true AND LOWER(p.category) = LOWER(:category) ORDER BY p.name ASC")
     List<Product> findAllByCategoryIgnoreCaseWithImages(@Param("category") String category);
 
     @Query("SELECT DISTINCT p FROM Product p LEFT JOIN FETCH p.images WHERE LOWER(p.name) = LOWER(:name)")
@@ -55,7 +56,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findAllWithImagesByIdIn(@Param("ids") List<Long> ids);
 
     /**
-     * IDs de los productos relacionados: activos, de la misma categoria (sin distinguir
+     * IDs de los productos relacionados: activos, con al menos una imagen, de la misma categoria (sin distinguir
      * mayusculas/minusculas) y del mismo admin dueno, excluyendo el producto de origen.
      * El LIMIT se aplica en la base con el {@link Pageable} (patron de {@code findActiveProductIds}),
      * para no paginar en memoria sobre un JOIN FETCH de colecciones.
@@ -63,6 +64,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("""
             SELECT p.id FROM Product p
             WHERE p.active = true
+              AND EXISTS (SELECT 1 FROM ProductImage i WHERE i.product = p)
               AND p.userAdmin.id = :adminId
               AND p.id <> :productId
               AND LOWER(p.category) = LOWER(:category)

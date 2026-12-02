@@ -35,7 +35,7 @@ import java.util.Set;
 public class OsrmClient {
 
     /** Codigos de OSRM que significan "no hay camino", no "el servidor fallo". */
-    private static final Set<String> NO_ROUTE_CODES = Set.of("NoRoute", "NoSegment", "NoTable");
+    private static final Set<String> NO_ROUTE_CODES = Set.of("NoRoute", "NoSegment", "NoTable", "NoTrips");
 
     private final Map<TravelMode, RestClient> clients = new EnumMap<>(TravelMode.class);
 
@@ -145,6 +145,61 @@ public class OsrmClient {
         return legs;
     }
 
+    /**
+     * Problema del viajante (TSP) con /trip: orden optimo para visitar todos los destinos saliendo de
+     * {@code from}. roundTrip=true vuelve al origen; false termina en el ultimo visitado, o en el
+     * ultimo de {@code destinations} si {@code fixedEnd} (ese destino queda fijo como final).
+     * OSRM prueba todos los ordenes con pocos puntos y usa una heuristica con muchos.
+     * Optional.empty() si algun punto no tiene camino.
+     */
+    @Cacheable(value = CacheConstants.STORE_TRIPS, key = "{#mode, #from, #destinations, #roundTrip, #fixedEnd}")
+    public Optional<Trip> trip(TravelMode mode, GeoPoint from, List<GeoPoint> destinations,
+                               boolean roundTrip, boolean fixedEnd) {
+        StringBuilder coords = new StringBuilder(from.toOsrm());
+        destinations.forEach(d -> coords.append(';').append(d.toOsrm()));
+        String query = "?source=first&destination=" + (fixedEnd ? "last" : "any")
+                + "&roundtrip=" + roundTrip + "&overview=full&geometries=geojson&steps=false";
+        TripResponse body;
+        try {
+            body = clients.get(mode).get()
+                    .uri("/trip/v1/driving/" + coords + query)
+                    .retrieve()
+                    .body(TripResponse.class);
+        } catch (RestClientException ex) {
+            if (isNoRoute(ex)) {
+                return Optional.empty();
+            }
+            throw unavailable(ex);
+        }
+        if (body != null && NO_ROUTE_CODES.contains(body.code())) {
+            return Optional.empty();
+        }
+        if (body == null || !"Ok".equals(body.code()) || body.trips() == null || body.trips().size() != 1
+                || body.waypoints() == null || body.waypoints().size() != destinations.size() + 1) {
+            // Mas de un trip = puntos en componentes desconectados del grafo (p.ej. una isla)
+            if (body != null && body.trips() != null && body.trips().size() > 1) {
+                return Optional.empty();
+            }
+            throw new RoutingUnavailableException("OSRM /trip respondio " + (body == null ? "vacio" : body.code()));
+        }
+        // waypoints[i] = coordenada de entrada i; waypoint_index = su posicion en el recorrido.
+        Integer[] byPosition = new Integer[destinations.size() + 1];
+        for (int i = 0; i < body.waypoints().size(); i++) {
+            byPosition[body.waypoints().get(i).waypointIndex()] = i;
+        }
+        List<Integer> order = new ArrayList<>(destinations.size());
+        for (int pos = 1; pos < byPosition.length; pos++) {
+            order.add(byPosition[pos] - 1); // indice dentro de destinations (la entrada 0 es el origen)
+        }
+        TripJson t = body.trips().getFirst();
+        List<Leg> legs = t.legs() == null ? List.of()
+                : t.legs().stream().map(l -> new Leg(l.distance(), l.duration())).toList();
+        List<double[]> coordinates = t.geometry() == null || t.geometry().coordinates() == null
+                ? List.of()
+                : t.geometry().coordinates().stream().map(c -> new double[]{c.get(0), c.get(1)}).toList();
+        return Optional.of(new Trip(t.distance(), t.duration(), order, legs, coordinates));
+    }
+
     /** OSRM responde 400 con {"code":"NoRoute"|"NoSegment"} cuando no hay camino. */
     private static boolean isNoRoute(RestClientException ex) {
         if (!(ex instanceof HttpClientErrorException http)) {
@@ -174,6 +229,14 @@ public class OsrmClient {
     public record Route(double distanceMeters, double durationSeconds, List<double[]> coordinates) {
     }
 
+    /**
+     * Recorrido de /trip. order = indices de destinations en el orden de visita. legs = tramos en
+     * orden (origen→1ª, 1ª→2ª, ...; con roundTrip el ultimo es el regreso al origen).
+     */
+    public record Trip(double distanceMeters, double durationSeconds, List<Integer> order,
+                       List<Leg> legs, List<double[]> coordinates) {
+    }
+
     /** Un destino de /table: metros y segundos. */
     public record Leg(double distanceMeters, double durationSeconds) {
     }
@@ -188,6 +251,23 @@ public class OsrmClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record GeometryJson(String type, List<List<Double>> coordinates) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TripResponse(String code, String message, List<TripJson> trips, List<TripWaypointJson> waypoints) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TripJson(double distance, double duration, GeometryJson geometry, List<LegJson> legs) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record LegJson(double distance, double duration) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record TripWaypointJson(@com.fasterxml.jackson.annotation.JsonProperty("waypoint_index") int waypointIndex,
+                            @com.fasterxml.jackson.annotation.JsonProperty("trips_index") int tripsIndex) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

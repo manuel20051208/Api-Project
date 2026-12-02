@@ -3,6 +3,7 @@ package com.apiproject.controllers.general;
 import com.apiproject.DTOs.General.NearbyStoreDTO;
 import com.apiproject.DTOs.General.StoreRouteComparisonDTO;
 import com.apiproject.DTOs.General.StoreRouteDTO;
+import com.apiproject.DTOs.General.StoreTripDTO;
 import com.apiproject.services.general.StoreLocatorService;
 import com.apiproject.services.general.StoreRouteService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -89,5 +90,30 @@ public class StoreLocatorController {
             @RequestParam(required = false) Integer limit,
             @RequestParam(required = false) String mode) {
         return storeRouteService.compare(lat, lng, adminIds, radiusKm, limit, mode);
+    }
+
+    @Operation(
+            summary = "Ruta por varias tiendas en el orden optimo",
+            description = "Publico. Problema del viajante con OSRM /trip: adminIds=1,2,3 (1..12) y el origen lat/lng; "
+                    + "devuelve las paradas en el orden que menos tarda, con tramo y acumulado de cada una, totales y "
+                    + "geometry (GeoJSON [lng, lat]) del recorrido completo. roundTrip default true (vuelve al origen). "
+                    + "Ida sin regreso: roundTrip=false (OSRM elige donde terminar) o endAdminId=N (termina en esa tienda)."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Recorrido"),
+            @ApiResponse(responseCode = "400", description = "Coordenadas, mode o adminIds invalidos; endAdminId con roundTrip=true"),
+            @ApiResponse(responseCode = "404", description = "Alguna tienda no existe o no tiene ubicacion (las lista)"),
+            @ApiResponse(responseCode = "422", description = "No hay camino por calles que pase por todas"),
+            @ApiResponse(responseCode = "503", description = "El servicio de rutas (OSRM) no respondio")
+    })
+    @GetMapping("/routes/trip")
+    public StoreTripDTO trip(
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            @RequestParam(required = false) List<Long> adminIds,
+            @RequestParam(required = false) Boolean roundTrip,
+            @RequestParam(required = false) Long endAdminId,
+            @RequestParam(required = false) String mode) {
+        return storeRouteService.trip(lat, lng, adminIds, roundTrip, endAdminId, mode);
     }
 }

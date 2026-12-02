@@ -2,6 +2,7 @@ package com.apiproject.services;
 
 import com.apiproject.DTOs.General.StoreRouteComparisonDTO;
 import com.apiproject.DTOs.General.StoreRouteDTO;
+import com.apiproject.DTOs.General.StoreTripDTO;
 import com.apiproject.services.general.StoreRouteService;
 import com.apiproject.services.general.routing.GeoPoint;
 import com.apiproject.services.general.routing.OsrmClient;
@@ -158,6 +159,64 @@ class StoreRouteTest {
     }
 
     @Test
+    void recorrido_ordenaLasParadasConTramosAcumuladoYRegreso() {
+        // destinations llega como [C, A, B] (orden de adminIds); OSRM decide visitar A → B → C y volver.
+        when(osrmClient.trip(eq(TravelMode.DRIVING), eq(new GeoPoint(LAT, LNG)), anyList(), eq(true), eq(false)))
+                .thenReturn(Optional.of(new OsrmClient.Trip(12000, 1500, List.of(1, 2, 0),
+                        List.of(new OsrmClient.Leg(1000, 120), new OsrmClient.Leg(3000, 360),
+                                new OsrmClient.Leg(5000, 600), new OsrmClient.Leg(3000, 420)),
+                        List.of(new double[]{LNG, LAT}))));
+
+        StoreTripDTO trip = storeRouteService.trip(LAT, LNG, List.of(storeC, storeA, storeB), null, null, null);
+
+        assertTrue(trip.roundTrip());
+        assertEquals(List.of(storeA, storeB, storeC), trip.stops().stream().map(StoreTripDTO.Stop::adminId).toList());
+        assertEquals(List.of(1, 2, 3), trip.stops().stream().map(StoreTripDTO.Stop::order).toList());
+        assertEquals(0, new BigDecimal("2.0").compareTo(trip.stops().get(0).arrivalMin()));   // 120 s
+        assertEquals(0, new BigDecimal("8.0").compareTo(trip.stops().get(1).arrivalMin()));   // 120+360 s
+        assertEquals(0, new BigDecimal("18.0").compareTo(trip.stops().get(2).arrivalMin()));  // +600 s
+        assertEquals(0, new BigDecimal("7.0").compareTo(trip.returnLeg().durationMin()));
+        assertEquals(0, new BigDecimal("25.0").compareTo(trip.durationMin()));
+        assertEquals(0, new BigDecimal("12.00").compareTo(trip.distanceKm()));
+    }
+
+    @Test
+    void recorrido_conFinalFijo_loPoneUltimo_sinRegreso() {
+        when(osrmClient.trip(any(), any(), anyList(), eq(false), eq(true))).thenAnswer(inv -> {
+            List<GeoPoint> dest = inv.getArgument(2);
+            // El final pedido (A, en LAT/LNG) debe llegar como ultimo destino
+            assertEquals(LAT, dest.getLast().lat(), 1e-9);
+            return Optional.of(new OsrmClient.Trip(4000, 400, List.of(0, 1),
+                    List.of(new OsrmClient.Leg(3000, 300), new OsrmClient.Leg(1000, 100)), List.of()));
+        });
+
+        StoreTripDTO trip = storeRouteService.trip(LAT, LNG, List.of(storeA, storeB), null, storeA, "walking");
+
+        assertFalse(trip.roundTrip());
+        assertNull(trip.returnLeg());
+        assertEquals(List.of(storeB, storeA), trip.stops().stream().map(StoreTripDTO.Stop::adminId).toList());
+    }
+
+    @Test
+    void recorrido_errores() {
+        assertStatus(400, () -> storeRouteService.trip(LAT, LNG, List.of(), null, null, null));
+        assertStatus(400, () -> storeRouteService.trip(LAT, LNG, List.of(storeA), true, storeB, null));
+        List<Long> trece = java.util.stream.LongStream.rangeClosed(1, 13).boxed().toList();
+        assertStatus(400, () -> storeRouteService.trip(LAT, LNG, trece, null, null, null));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> storeRouteService.trip(LAT, LNG, List.of(storeA, sinUbicacion), null, null, null));
+        assertEquals(404, ex.getStatusCode().value());
+        assertTrue(ex.getReason().contains(String.valueOf(sinUbicacion)));
+
+        when(osrmClient.trip(any(), any(), anyList(), eq(true), eq(false))).thenReturn(Optional.empty());
+        assertStatus(422, () -> storeRouteService.trip(LAT, LNG, List.of(storeA, storeB), null, null, null));
+
+        when(osrmClient.trip(any(), any(), anyList(), eq(true), eq(false))).thenThrow(new RoutingUnavailableException("caido"));
+        assertStatus(503, () -> storeRouteService.trip(LAT, LNG, List.of(storeA, storeB), null, null, null));
+    }
+
+    @Test
     void seguridad_rutasSonPublicas() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
         when(osrmClient.route(any(), any(), any())).thenReturn(Optional.of(new OsrmClient.Route(1000, 60, List.of())));
@@ -166,6 +225,11 @@ class StoreRouteTest {
         assertEquals(200, mvc.perform(get("/api/stores/" + storeA + "/route").param("lat", "-45").param("lng", "-130"))
                 .andReturn().getResponse().getStatus());
         assertEquals(200, mvc.perform(get("/api/stores/routes/compare").param("lat", "-45").param("lng", "-130")
+                        .param("adminIds", String.valueOf(storeA)))
+                .andReturn().getResponse().getStatus());
+        when(osrmClient.trip(any(), any(), anyList(), eq(true), eq(false))).thenReturn(Optional.of(
+                new OsrmClient.Trip(1000, 60, List.of(0), List.of(new OsrmClient.Leg(500, 30), new OsrmClient.Leg(500, 30)), List.of())));
+        assertEquals(200, mvc.perform(get("/api/stores/routes/trip").param("lat", "-45").param("lng", "-130")
                         .param("adminIds", String.valueOf(storeA)))
                 .andReturn().getResponse().getStatus());
         assertEquals(400, mvc.perform(get("/api/stores/routes/compare").param("lat", "-45"))

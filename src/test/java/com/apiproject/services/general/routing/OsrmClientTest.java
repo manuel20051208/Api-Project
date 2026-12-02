@@ -93,6 +93,42 @@ class OsrmClientTest {
     }
 
     @Test
+    void trip_traduceWaypointIndexAOrdenDeVisita_yParametrosDeIdaYVuelta() {
+        // Entradas: 0=origen, 1=TO, 2=X, 3=Y. OSRM visita origen → Y → TO → X (waypoint_index 0,2,3,1).
+        server.expect(requestTo("http://osrm.test/trip/v1/driving/-74.788900,10.987800;-74.807000,11.004100;"
+                        + "1.000000,1.000000;2.000000,2.000000"
+                        + "?source=first&destination=any&roundtrip=true&overview=full&geometries=geojson&steps=false"))
+                .andRespond(withSuccess("""
+                        {"code":"Ok",
+                         "trips":[{"distance":10000,"duration":1200,
+                           "geometry":{"type":"LineString","coordinates":[[-74.7889,10.9878],[2,2]]},
+                           "legs":[{"distance":1000,"duration":100},{"distance":2000,"duration":200},
+                                   {"distance":3000,"duration":300},{"distance":4000,"duration":600}]}],
+                         "waypoints":[{"waypoint_index":0,"trips_index":0},{"waypoint_index":2,"trips_index":0},
+                                      {"waypoint_index":3,"trips_index":0},{"waypoint_index":1,"trips_index":0}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        OsrmClient.Trip trip = client.trip(TravelMode.DRIVING, FROM,
+                List.of(TO, new GeoPoint(1, 1), new GeoPoint(2, 2)), true, false).orElseThrow();
+
+        assertEquals(List.of(2, 0, 1), trip.order()); // Y, TO, X como indices de destinations
+        assertEquals(4, trip.legs().size());          // 3 tramos + el regreso
+        assertEquals(1200, trip.durationSeconds());
+        server.verify();
+    }
+
+    @Test
+    void trip_finalFijoSinRegreso_usaDestinationLast_yVariosTripsEsSinCamino() {
+        server.expect(requestTo(org.hamcrest.Matchers.containsString("source=first&destination=last&roundtrip=false")))
+                .andRespond(withSuccess("""
+                        {"code":"Ok","trips":[{"distance":1,"duration":1,"legs":[]},{"distance":1,"duration":1,"legs":[]}],
+                         "waypoints":[{"waypoint_index":0,"trips_index":0},{"waypoint_index":0,"trips_index":1}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertEquals(Optional.empty(), client.trip(TravelMode.WALKING, FROM, List.of(TO), false, true));
+    }
+
+    @Test
     void geoPoint_redondeaYCalculaLineaRecta() {
         assertEquals(new GeoPoint(10.9878, -74.7889), new GeoPoint(10.98784, -74.78886).rounded(4));
         double km = new GeoPoint(-45, -130).haversineKm(new GeoPoint(-44.97, -130));

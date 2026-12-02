@@ -37,6 +37,8 @@ public final class CacheConstants {
     public static final String STORE_ROUTES = "storeRoutes";
     /** Matrices OSRM origen->varias tiendas por modo (OsrmClient.table). */
     public static final String STORE_ROUTE_TABLES = "storeRouteTables";
+    /** Recorridos OSRM /trip (orden optimo por varias tiendas) por modo. */
+    public static final String STORE_TRIPS = "storeTrips";
     /** jti de access tokens revocados por logout (true/false). */
     public static final String REVOKED_ACCESS_TOKENS = "revokedAccessTokens";
 }

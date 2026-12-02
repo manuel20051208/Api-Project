@@ -112,7 +112,8 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.GET,
                                         "/api/stores/nearby",
                                         "/api/stores/*/route",       // ruta por calles (OSRM) a una tienda
-                                        "/api/stores/routes/compare" // que tienda queda mas cerca por calles
+                                        "/api/stores/routes/compare", // que tienda queda mas cerca por calles
+                                        "/api/stores/routes/trip"     // orden optimo por varias tiendas (TSP)
                                 ).permitAll()
                                 .requestMatchers(HttpMethod.GET,
                                         "/api/product/search/active-with-images",

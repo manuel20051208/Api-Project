@@ -81,7 +81,7 @@ class OAuth2LoginCodeFlowTest {
     void cliente_canjeaElCodigo_unaSolaVez_yLaSesionSirve() throws Exception {
         Map<String, List<String>> params = googleLogin("google-client");
         String code = params.get("code").getFirst();
-        assertTrue(params.containsKey("token"), "?token= sigue mientras el front migra");
+        assertFalse(params.containsKey("token"), "el access token ya no viaja en la URL");
         assertFalse(params.containsKey("refreshToken"), "el refresh token no viaja en la URL");
 
         MvcResult result = exchange(code);

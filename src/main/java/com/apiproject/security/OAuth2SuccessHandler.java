@@ -26,7 +26,6 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
-    private final JwtService jwtService;
     private final UserRepository userRepository;
     private final ClientRepository clientRepository;
     private final OAuth2LoginCodeService loginCodeService;
@@ -69,7 +68,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         }
 
         String fullName = StringUtils.hasText(name) ? name : email;
-        String token;
         String code;
         String redirectUrl;
         String photo;
@@ -88,7 +86,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         nuevo.setEmailVerified(true);
                         return userRepository.save(nuevo);
                     });
-            token = jwtService.generateAdminToken(admin.getId(), admin.getEmail(), "ADMIN");
             code = loginCodeService.issue(admin.getId(), RefreshTokenService.ADMIN);
             redirectUrl = frontendUrl;
             photo = admin.getProfilePhotoUrl();
@@ -108,7 +105,6 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
                         return clientRepository.save(nuevo);
                     });
 
-            token = jwtService.generateClientToken(client.getId(), client.getEmail(), "CLIENT");
             code = loginCodeService.issue(client.getId(), RefreshTokenService.CLIENT);
             redirectUrl = frontendUrl + "/portal";
             photo = client.getPhoto();
@@ -122,9 +118,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         request.getSession().invalidate();
         SecurityContextHolder.clearContext();
         // 4. Redirigimos al frontend con ?code= (se canjea en POST /api/auth/oauth2/exchange por
-        //    token + refreshToken, asi el refresh token nunca viaja en la URL).
-        //    ?token= se mantiene por compatibilidad mientras el front migra al canje.
-        response.sendRedirect(buildRedirectUrl(redirectUrl, token, code, photo));
+        //    token + refreshToken). Ningun token viaja en la URL: no queda en historial, logs ni Referer.
+        response.sendRedirect(buildRedirectUrl(redirectUrl, code, photo));
     }
 
     private UserAdmin updateAdminGoogleProfile(UserAdmin admin, String name, String picture) {
@@ -171,9 +166,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         return changed ? clientRepository.save(client) : client;
     }
 
-    private String buildRedirectUrl(String redirectUrl, String token, String code, String photo) {
+    private String buildRedirectUrl(String redirectUrl, String code, String photo) {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(redirectUrl)
-                .queryParam("token", token)
                 .queryParam("code", code);
 
         if (StringUtils.hasText(photo)) {

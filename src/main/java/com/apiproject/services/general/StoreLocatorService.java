@@ -34,22 +34,29 @@ public class StoreLocatorService {
 
     @Transactional(readOnly = true)
     public List<NearbyStoreDTO> findNearby(Double lat, Double lng, Double radiusKm, Integer limit) {
+        int max = limit != null ? limit : DEFAULT_LIMIT;
+        if (max < 1 || max > MAX_LIMIT) {
+            throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
+        }
+        return findNearbyProjections(lat, lng, radiusKm, max).stream()
+                .map(StoreLocatorService::toDto)
+                .toList();
+    }
+
+    /**
+     * Valida coordenadas y radio (default 10, max 100) y trae las tiendas del circulo, mas cercanas
+     * primero. El limit ya validado lo pone quien llama (/nearby y la comparacion de rutas tienen topes distintos).
+     */
+    @Transactional(readOnly = true)
+    public List<NearbyStoreProjection> findNearbyProjections(Double lat, Double lng, Double radiusKm, int limit) {
         validateCoordinates(lat, lng);
         double radius = radiusKm != null ? radiusKm : DEFAULT_RADIUS_KM;
         if (radius <= 0 || radius > MAX_RADIUS_KM) {
             throw new ResponseStatusException(BAD_REQUEST, "radiusKm debe ser mayor que 0 y maximo " + (int) MAX_RADIUS_KM);
         }
-        int max = limit != null ? limit : DEFAULT_LIMIT;
-        if (max < 1 || max > MAX_LIMIT) {
-            throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
-        }
-
         BoundingBox box = BoundingBox.around(lat, lng, radius);
         return storeLocatorRepository.findNearby(lat, lng, radius,
-                        box.minLat(), box.maxLat(), box.minLng(), box.maxLng(), max)
-                .stream()
-                .map(StoreLocatorService::toDto)
-                .toList();
+                box.minLat(), box.maxLat(), box.minLng(), box.maxLng(), limit);
     }
 
     /** Valida lat (-90..90) y lng (-180..180); tambien lo usa el PUT de la ubicacion del admin. */

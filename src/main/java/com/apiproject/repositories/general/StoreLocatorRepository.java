@@ -50,4 +50,32 @@ public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
                                            @Param("minLng") double minLng,
                                            @Param("maxLng") double maxLng,
                                            @Param("limit") int limit);
+
+    /**
+     * Tiendas elegidas por id (las que tienen ubicacion; las demas no salen), con su distancia en
+     * linea recta a (lat, lng). Para la ruta a una tienda y la comparacion por adminIds.
+     */
+    @Query(value = """
+            SELECT u.id                AS admin_id,
+                   u.business_name,
+                   u.profile_photo_url AS photo,
+                   u.store_address     AS address,
+                   u.latitude,
+                   u.longitude,
+                   6371.0 * 2 * ASIN(LEAST(1.0, SQRT(
+                       POWER(SIN(RADIANS(u.latitude::float8 - :lat) / 2), 2)
+                     + COS(RADIANS(:lat)) * COS(RADIANS(u.latitude::float8))
+                     * POWER(SIN(RADIANS(u.longitude::float8 - :lng) / 2), 2)
+                   ))) AS distance_km,
+                   (SELECT COUNT(*) FROM products p WHERE p.id_users = u.id AND p.active)
+                 + (SELECT COUNT(*) FROM secondhand_product sp WHERE sp.id_users = u.id AND sp.active) AS active_products
+            FROM users u
+            WHERE u.id IN (:ids)
+              AND u.latitude IS NOT NULL
+              AND u.longitude IS NOT NULL
+            ORDER BY distance_km, u.id
+            """, nativeQuery = true)
+    List<NearbyStoreProjection> findStoresByIds(@Param("lat") double lat,
+                                                @Param("lng") double lng,
+                                                @Param("ids") java.util.Collection<Long> ids);
 }

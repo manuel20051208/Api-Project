@@ -77,6 +77,10 @@ services:
       # Servidor MCP (/mcp): API key del header X-API-Key y admin cuyos datos ve. Sin key, /mcp = 401.
       MCP_API_KEY: ${MCP_API_KEY:-}
       MCP_ADMIN_ID: ${MCP_ADMIN_ID:-}
+      # Rutas por calles (OSRM). Vacio = servidores publicos de FOSSGIS; para trafico real, un OSRM propio.
+      OSRM_DRIVING_URL: ${OSRM_DRIVING_URL:-https://routing.openstreetmap.de/routed-car}
+      OSRM_WALKING_URL: ${OSRM_WALKING_URL:-https://routing.openstreetmap.de/routed-foot}
+      OSRM_CYCLING_URL: ${OSRM_CYCLING_URL:-https://routing.openstreetmap.de/routed-bike}
       # Logs estructurados JSON (ECS) en prod; en local (sin compose) quedan en texto.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
     ports:

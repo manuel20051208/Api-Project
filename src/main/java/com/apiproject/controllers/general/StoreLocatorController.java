@@ -1,26 +1,31 @@
 package com.apiproject.controllers.general;
 
 import com.apiproject.DTOs.General.NearbyStoreDTO;
+import com.apiproject.DTOs.General.StoreRouteComparisonDTO;
+import com.apiproject.DTOs.General.StoreRouteDTO;
 import com.apiproject.services.general.StoreLocatorService;
+import com.apiproject.services.general.StoreRouteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-@Tag(name = "Store locator", description = "Vendedores (tiendas) cercanos a una ubicacion")
+@Tag(name = "Store locator", description = "Vendedores (tiendas) cercanos a una ubicacion y rutas por calles (OSRM)")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/stores")
 public class StoreLocatorController {
 
     private final StoreLocatorService storeLocatorService;
+    private final StoreRouteService storeRouteService;
 
     @Operation(
             summary = "Tiendas cercanas",
@@ -39,5 +44,50 @@ public class StoreLocatorController {
             @RequestParam(required = false) Double radiusKm,
             @RequestParam(required = false) Integer limit) {
         return storeLocatorService.findNearby(lat, lng, radiusKm, limit);
+    }
+
+    @Operation(
+            summary = "Ruta por calles hasta una tienda",
+            description = "Publico. Origen lat/lng del cliente; mode driving (default), walking o cycling. Devuelve "
+                    + "distanceKm y durationMin por calles, straightLineKm y geometry (GeoJSON LineString, "
+                    + "coordinates en orden [lng, lat]) para dibujar la ruta en el mapa."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Ruta encontrada"),
+            @ApiResponse(responseCode = "400", description = "Coordenadas o mode invalidos"),
+            @ApiResponse(responseCode = "404", description = "La tienda no existe o no fijo su ubicacion"),
+            @ApiResponse(responseCode = "422", description = "No hay camino por calles hasta la tienda"),
+            @ApiResponse(responseCode = "503", description = "El servicio de rutas (OSRM) no respondio")
+    })
+    @GetMapping("/{adminId}/route")
+    public StoreRouteDTO route(
+            @PathVariable Long adminId,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            @RequestParam(required = false) String mode) {
+        return storeRouteService.routeToStore(adminId, lat, lng, mode);
+    }
+
+    @Operation(
+            summary = "Comparar tiendas por ruta: cual queda mas cerca",
+            description = "Publico. Con adminIds=1,2,3 (max 25) compara esas tiendas; sin adminIds compara las "
+                    + "cercanas (radiusKm default 10 max 100, limit default 10 max 25). Ordena por tiempo por calles "
+                    + "(rank 1 = la mas rapida, extraMinVsFastest = minutos de mas). Si OSRM no responde devuelve "
+                    + "routesAvailable=false y el orden por linea recta (sin error). No trae geometria: para dibujar "
+                    + "una, llamar a /{adminId}/route."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Comparacion (stores puede ser vacia)"),
+            @ApiResponse(responseCode = "400", description = "Coordenadas, mode, adminIds, radiusKm o limit invalidos")
+    })
+    @GetMapping("/routes/compare")
+    public StoreRouteComparisonDTO compare(
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            @RequestParam(required = false) List<Long> adminIds,
+            @RequestParam(required = false) Double radiusKm,
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) String mode) {
+        return storeRouteService.compare(lat, lng, adminIds, radiusKm, limit, mode);
     }
 }

@@ -33,6 +33,10 @@ public final class CacheConstants {
     public static final String CUPONS = "cupons";
     public static final String CUPON_ASSIGNMENTS = "cuponAssignments";
     public static final String CLIENT_CUPONS = "clientCupons";
+    /** Rutas OSRM origen(redondeado)->tienda por modo (OsrmClient.route). */
+    public static final String STORE_ROUTES = "storeRoutes";
+    /** Matrices OSRM origen->varias tiendas por modo (OsrmClient.table). */
+    public static final String STORE_ROUTE_TABLES = "storeRouteTables";
     /** jti de access tokens revocados por logout (true/false). */
     public static final String REVOKED_ACCESS_TOKENS = "revokedAccessTokens";
 }

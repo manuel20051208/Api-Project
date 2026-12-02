@@ -74,6 +74,9 @@ services:
       MAIL_FROM: ${MAIL_FROM:-no-reply@localhost}
       MAIL_BRAND_NAME: ${MAIL_BRAND_NAME:-BizAdmin}
       MAIL_BRAND_COLOR: ${MAIL_BRAND_COLOR:-#111827}
+      # Servidor MCP (/mcp): API key del header X-API-Key y admin cuyos datos ve. Sin key, /mcp = 401.
+      MCP_API_KEY: ${MCP_API_KEY:-}
+      MCP_ADMIN_ID: ${MCP_ADMIN_ID:-}
       # Logs estructurados JSON (ECS) en prod; en local (sin compose) quedan en texto.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
     ports:

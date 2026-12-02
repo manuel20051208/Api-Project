@@ -48,6 +48,17 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, resolveBadRequestMessage(ex), request);
     }
 
+    /** @Valid en un @RequestBody: 400 con el mensaje del primer campo invalido (antes caia en el 500). */
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiError> handleValidation(org.springframework.web.bind.MethodArgumentNotValidException ex,
+                                                     HttpServletRequest request) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(org.springframework.validation.FieldError::getDefaultMessage)
+                .orElse("Datos invalidos");
+        return buildResponse(HttpStatus.BAD_REQUEST, message, request);
+    }
+
     @ExceptionHandler({
             NoHandlerFoundException.class,
             NoResourceFoundException.class

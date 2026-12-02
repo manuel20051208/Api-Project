@@ -1,6 +1,7 @@
 package com.apiproject.config;
 
 import com.apiproject.security.JwtAuthenticationFilter;
+import com.apiproject.security.McpApiKeyAuthenticationFilter;
 import com.apiproject.security.OAuth2SuccessHandler;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -36,9 +37,17 @@ import java.util.List;
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final OAuth2SuccessHandler oAuth2SuccessHandler;
+    private final com.apiproject.services.admin.McpApiKeyService mcpApiKeyService;
 
     @Value("${cors.allowed-origin}")
     private String URL;
+
+    // Servidor MCP: key maestra opcional del .env (+ admin sobre cuyos datos actua). Las keys de cada
+    // admin viven en la tabla mcp_api_keys (POST /api/user/mcp-keys).
+    @Value("${app.mcp.api-key:}")
+    private String mcpApiKey;
+    @Value("${app.mcp.admin-id:#{null}}")
+    private Long mcpAdminId;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -95,6 +104,8 @@ public class SecurityConfig {
                                         "/api/auth/resend-verification" // quien no verifico no puede iniciar sesion
                                 ).permitAll()
                                 .requestMatchers("/api/auth/logout-all").authenticated()
+                                // ===== Servidor MCP: solo con API key (rol MCP, que no sirve para nada mas) =====
+                                .requestMatchers("/mcp", "/mcp/**").hasRole(McpApiKeyAuthenticationFilter.ROLE)
                                 // Ficha pública de la tienda (el catálogo es público)
                                 .requestMatchers(HttpMethod.GET, "/api/client/*/admin").permitAll()
                                 // Vendedores cercanos: publico (el cliente manda sus coordenadas, no hay principal)
@@ -208,7 +219,8 @@ public class SecurityConfig {
                                     response.sendRedirect(target);
                                 })
                 )
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new McpApiKeyAuthenticationFilter(mcpApiKeyService, mcpApiKey, mcpAdminId), JwtAuthenticationFilter.class);
 
         return http.build();
     }

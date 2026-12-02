@@ -17,7 +17,20 @@
         <java.version>25</java.version>
         <maven-enforcer.version>3.6.3</maven-enforcer.version>
         <dependency-check.version>12.2.2</dependency-check.version>
+        <spring-ai.version>2.0.1</spring-ai.version>
     </properties>
+    <!-- BOM de Spring AI: fija la version de todos sus starters (MCP incluido). -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <dependencies>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -72,6 +85,11 @@
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
             <version>0.13.0</version>
+        </dependency>
+        <!-- Servidor MCP (Streamable HTTP en /mcp): las IAs usan la API como herramienta. Ver mcp/. -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

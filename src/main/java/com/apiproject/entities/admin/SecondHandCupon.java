@@ -33,6 +33,14 @@ public class SecondHandCupon {
 
     private Integer quantity;
 
+    /** Desde cuando vale. null = desde que se creo (cupones anteriores a V26). */
+    @Column(name = "start_date")
+    private LocalDateTime startDate;
+
+    /** true = aplica a toda la tienda (cupon basico), sin enlaces por producto/servicio. */
+    @Column(name = "applies_to_all", nullable = false)
+    private boolean appliesToAll;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     @JsonIgnore

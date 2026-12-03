@@ -148,7 +148,8 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 | `GET /sales-items/show-with-no-restrinction` · `/show-with-limits` · `/client` · `/product/` | ADMIN | Historial ventas |
 | `GET /client-show-summary/getNames/{userId}` · `/name/{userId}` · `/email/{userId}` | ADMIN | Resumen clientes |
 | `GET /notification/stream` ~~SSE~~ | Retirado (se reemplazará por servicio de notificaciones) |
-| `POST/GET/PUT/DELETE /cupons` + `/cupons/my` | ADMIN | CRUD cupones (request: `{cuponCode, cuponDateLimit, discount, quantity, productIds[]}`) |
+| `POST/GET/PUT/DELETE /cupons` + `/cupons/my` | ADMIN | CRUD cupones **avanzado** (request: `{cuponCode, cuponDateLimit, discount, quantity, productIds[], startDate?}`); response trae `startDate` y `appliesToAll` |
+| `POST /cupons/basic` + `PUT /cupons/basic/{id}` (igual en `/sh-cupons` y `/services-cupons`) | ADMIN | Cupón **básico** (V26): `BasicCouponRequestDTO {cuponCode, startDate, endDate, discount}`; `appliesToAll=true` (toda la tienda, también productos futuros, sin enlaces), `quantity` null, público 1 uso/cliente. `/assign` y `/send` → 409; `PUT /basic/{id}` sobre uno avanzado → 409; el `PUT` avanzado con productos (servicios: cualquier `PUT` avanzado) lo vuelve avanzado. `startDate` futura → "El cupon aun no esta vigente" al validar/comprar |
 | `POST /cupons/assign` | ADMIN | Asignar cupón a clientes o a todos (`{cuponId, clientIds[], assignToAll, usageLimit}`; `usageLimit` obligatorio > 0 y ≤ `quantity` del cupón) |
 | `POST /cupons/send` | ADMIN | Enviar cupón ya creado a **un** cliente (`{clientId, cuponId, usageLimit}`); crea la asignación cupón×producto×cliente y exige `usageLimit` ≤ `quantity` |
 | `GET /cupons/validate?code=&productId=` | Auth | Validar cupón para un producto |

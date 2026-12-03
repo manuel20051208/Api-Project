@@ -115,6 +115,13 @@ public class SecurityConfig {
                                         "/api/stores/routes/compare", // que tienda queda mas cerca por calles
                                         "/api/stores/routes/trip"     // orden optimo por varias tiendas (TSP)
                                 ).permitAll()
+                                // Busqueda de productos (semantica + texto) y "lo que busco, cerca de mi": publico
+                                .requestMatchers(HttpMethod.GET,
+                                        "/api/search/products",
+                                        "/api/search/nearby"
+                                ).permitAll()
+                                // Reindexar embeddings de su catalogo: solo la tienda
+                                .requestMatchers(HttpMethod.POST, "/api/search/reindex").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.GET,
                                         "/api/product/search/active-with-images",
                                         "/api/product/search/id/**",

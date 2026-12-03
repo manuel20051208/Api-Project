@@ -2,14 +2,20 @@ package com.apiproject.repositories.general;
 
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.repositories.projection.NearbyStoreProjection;
+import com.apiproject.repositories.projection.StorePhoneProjection;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Collection;
 
 @org.springframework.stereotype.Repository
 public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
+
+    /** Telefonos de las tiendas seleccionadas en una sola consulta. */
+    @Query(value = "SELECT u.id AS admin_id, u.phone FROM users u WHERE u.id IN (:ids)", nativeQuery = true)
+    List<StorePhoneProjection> findPhonesByAdminIds(@Param("ids") Collection<Long> ids);
 
     /**
      * Tiendas con ubicacion a menos de radiusKm de (lat, lng), mas cercanas primero.

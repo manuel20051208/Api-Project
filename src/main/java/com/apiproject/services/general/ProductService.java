@@ -39,6 +39,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final CacheManager cacheManager;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.PRODUCTS_BY_ADMIN, key = "#adminId", sync = true)
@@ -108,6 +109,7 @@ public class ProductService {
         UserAdmin userAdmin = userRepository.getReferenceById(adminId);
         product.setUserAdmin(userAdmin);
         productRepository.save(product);
+        publishContentChanged(product.getId());
     }
 
     @Transactional(readOnly = true)
@@ -155,7 +157,9 @@ public class ProductService {
         Optional.ofNullable(product.getCategory()).ifPresent(existing::setCategory);
         existing.setDescription(product.getDescription());
 
-        return ProductResponseDTO.fromEntity(productRepository.save(existing));
+        ProductResponseDTO saved = ProductResponseDTO.fromEntity(productRepository.save(existing));
+        publishContentChanged(id);
+        return saved;
     }
 
     @Caching(evict = {
@@ -176,6 +180,13 @@ public class ProductService {
         validateOwner(product, adminId);
         product.setActive(false);
         productRepository.save(product);
+        publishContentChanged(id);
+    }
+
+    /** Recalcular su embedding de busqueda despues del commit (ver ProductEmbeddingListener). */
+    private void publishContentChanged(Long productId) {
+        eventPublisher.publishEvent(new com.apiproject.events.ProductContentChangedEvent(
+                com.apiproject.DTOs.Search.ProductSearchHitDTO.NEW, productId));
     }
 
     public Product findUser(Long id, Long adminId) {

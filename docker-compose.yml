@@ -81,6 +81,12 @@ services:
       OSRM_DRIVING_URL: ${OSRM_DRIVING_URL:-https://routing.openstreetmap.de/routed-car}
       OSRM_WALKING_URL: ${OSRM_WALKING_URL:-https://routing.openstreetmap.de/routed-foot}
       OSRM_CYCLING_URL: ${OSRM_CYCLING_URL:-https://routing.openstreetmap.de/routed-bike}
+      # Busqueda de productos (V25). Sin EMBEDDINGS_BASE_URL es solo por texto; la semantica ademas necesita
+      # pgvector en la base (ver docker/postgres-pgvector y db/manual/enable_pgvector.sql).
+      EMBEDDINGS_BASE_URL: ${EMBEDDINGS_BASE_URL:-}
+      EMBEDDINGS_API_KEY: ${EMBEDDINGS_API_KEY:-}
+      EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-text-embedding-3-small}
+      EMBEDDINGS_DIMENSIONS: ${EMBEDDINGS_DIMENSIONS:-768}
       # Logs estructurados JSON (ECS) en prod; en local (sin compose) quedan en texto.
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
     ports:

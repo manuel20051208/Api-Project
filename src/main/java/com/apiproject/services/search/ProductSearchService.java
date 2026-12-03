@@ -1,0 +1,50 @@
+package com.apiproject.services.search;
+
+import com.apiproject.DTOs.Search.ProductSearchResponseDTO;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
+
+/**
+ * GET /api/search/products: valida y delega en {@link ProductSearchEngine}. Sin cache de resultados:
+ * el catalogo cambia (stock, altas, bajas) y la parte cara, el embedding de la consulta, ya se cachea
+ * en el motor.
+ */
+@Service
+@RequiredArgsConstructor
+public class ProductSearchService {
+
+    public static final int MIN_QUERY = 2;
+    public static final int MAX_QUERY = 200;
+    public static final int DEFAULT_LIMIT = 20;
+    public static final int MAX_LIMIT = 50;
+
+    private final ProductSearchEngine engine;
+
+    public ProductSearchResponseDTO search(String q, Integer limit) {
+        String query = normalizeQuery(q);
+        int max = limit != null ? limit : DEFAULT_LIMIT;
+        if (max < 1 || max > MAX_LIMIT) {
+            throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
+        }
+        return new ProductSearchResponseDTO(query,
+                engine.semanticAvailable() ? ProductSearchResponseDTO.HYBRID : ProductSearchResponseDTO.TEXT,
+                engine.search(query, null, max));
+    }
+
+    public boolean semanticAvailable() {
+        return engine.semanticAvailable();
+    }
+
+    /** trim + espacios repetidos a uno; 2..200 caracteres. Tambien lo puede usar la busqueda cercana. */
+    public static String normalizeQuery(String q) {
+        String query = q == null ? "" : q.trim().replaceAll("\\s+", " ");
+        if (query.length() < MIN_QUERY || query.length() > MAX_QUERY) {
+            throw new ResponseStatusException(BAD_REQUEST,
+                    "q debe tener entre " + MIN_QUERY + " y " + MAX_QUERY + " caracteres");
+        }
+        return query;
+    }
+}

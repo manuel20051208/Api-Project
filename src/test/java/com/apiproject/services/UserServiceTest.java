@@ -195,6 +195,33 @@ class UserServiceTest {
     }
 
     @Test
+    void modifyData_businessNameVacioQueYaEstabaVacio_noDa400YGuardaElColor() {
+        UserAdmin admin = adminExistente();
+        admin.setBusinessName("");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        UserResponseDTO r = userService.modifyData(1L,
+                new UpdateAdminRequestDTO(null, null, null, "", com.apiproject.enums.ColorTypes.AZUL));
+
+        assertEquals(com.apiproject.enums.ColorTypes.AZUL, r.colorTypes());
+        assertEquals("", r.businessName());
+        verify(userRepository).save(admin);
+    }
+
+    @Test
+    void modifyData_borrarBusinessNameExistente_400() {
+        UserAdmin admin = adminExistente();
+        admin.setBusinessName("Mi Tienda");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                userService.modifyData(1L, new UpdateAdminRequestDTO(null, null, null, "  ", null)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
     void modifyData_mismoEmailConOtrasMayusculas_noEsConflicto() {
         UserAdmin admin = adminExistente();
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));

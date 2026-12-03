@@ -26,6 +26,7 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -97,6 +98,9 @@ public class UserService {
                 .map(name -> requireText(name, "fullName", 255))
                 .ifPresent(existing::setFullName);
         Optional.ofNullable(request.businessName())
+                // Hay cuentas con businessName vacio (no lo llenaron): si el formulario lo reenvia
+                // vacio tal cual, no se toca en vez de dar 400. Borrar uno que ya existe sigue siendo 400.
+                .filter(name -> !(name.isBlank() && !StringUtils.hasText(existing.getBusinessName())))
                 .map(name -> requireText(name, "businessName", 255))
                 .ifPresent(existing::setBusinessName);
         Optional.ofNullable(request.email())

@@ -1,7 +1,7 @@
 package com.apiproject.repositories.admin;
 
 import com.apiproject.entities.admin.SecondHandCupon;
-import com.apiproject.repositories.projection.CuponAdminProjection;
+import com.apiproject.repositories.projection.SecondHandCuponAdminProjection;
 import com.apiproject.repositories.projection.CuponUsageProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -24,6 +24,8 @@ public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon
                    c.cupon_date_limit,
                    c.discount,
                    c.quantity,
+                   c.start_date,
+                   c.applies_to_all,
                    u.id AS owner_id,
                    COALESCE(string_agg(DISTINCT p.name, ', '), '') AS applied_products,
                    COALESCE(string_agg(DISTINCT spca.sh_product_id::TEXT, ','), '') AS applied_product_ids
@@ -35,7 +37,10 @@ public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon
             GROUP BY c.id, u.id
             ORDER BY c.id DESC
             """, nativeQuery = true)
-    List<CuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+    List<SecondHandCuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+
+    @Query(value = "SELECT * FROM secondhand_cupons WHERE LOWER(sh_cupon_code) = LOWER(:code) LIMIT 1", nativeQuery = true)
+    Optional<SecondHandCupon> findByCodeIgnoreCase(@Param("code") String code);
 
     // LOCK para operaciones de escritura no concurrentes
     @Query(value = "SELECT * FROM secondhand_cupons WHERE id = :id FOR UPDATE", nativeQuery = true)
@@ -54,11 +59,13 @@ public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon
     @Query(value = """
             SELECT c.id AS cupon_id, c.discount AS discount
             FROM secondhand_cupons c
-                     JOIN secondhand_product_cupons_applied spca ON spca.sh_cupons_id = c.id
-                     JOIN secondhand_product p ON p.id = spca.sh_product_id
+                     JOIN secondhand_product p ON p.id = :productId
             WHERE LOWER(c.sh_cupon_code) = LOWER(:code)
-              AND spca.sh_product_id = :productId
               AND p.id_users = c.user_id
+              AND (c.applies_to_all = TRUE OR EXISTS (
+                  SELECT 1 FROM secondhand_product_cupons_applied spca
+                  WHERE spca.sh_cupons_id = c.id AND spca.sh_product_id = p.id))
+              AND (c.start_date IS NULL OR c.start_date <= :now)
               AND c.cupon_date_limit >= :now
               AND (c.quantity IS NULL OR c.quantity > 0)
             LIMIT 1

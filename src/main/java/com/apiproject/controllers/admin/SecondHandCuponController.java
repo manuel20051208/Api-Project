@@ -1,6 +1,7 @@
 package com.apiproject.controllers.admin;
 
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.SecondHandCuponRequestDTO;
@@ -36,6 +37,26 @@ public class SecondHandCuponController {
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
         return secondHandCuponService.create(request, authenticatedUser.id());
+    }
+
+    @Operation(summary = "Crear un cupon basico de segunda mano para toda la tienda (ADMIN)")
+    @PostMapping("/basic")
+    public SecondHandCuponResponseDTO createBasic(
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return secondHandCuponService.createBasic(request, authenticatedUser.id());
+    }
+
+    @Operation(summary = "Editar un cupon basico de segunda mano (codigo, fechas y %) sin volverlo avanzado (ADMIN)",
+            description = "409 si el cupon es avanzado (se edita con PUT /api/sh-cupons/{id}) o si el codigo ya existe.")
+    @PutMapping("/basic/{id}")
+    public SecondHandCuponResponseDTO updateBasic(
+            @PathVariable Long id,
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return secondHandCuponService.updateBasic(id, request, authenticatedUser.id());
     }
 
     @Operation(summary = "Listar los cupones de segunda mano del admin autenticado")

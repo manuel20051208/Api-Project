@@ -39,7 +39,7 @@ jobs:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       JWT_SECRET_KEY: "KioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioqKioq"
-      JWT_EXPIRATION_MS: "86400000"
+      JWT_EXPIRATION_MS: "900000"
       BASIC_AUTH_USERNAME: test
       BASIC_AUTH_PASSWORD: test
       GOOGLE_CLIENT_ID: test-client-id

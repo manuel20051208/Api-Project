@@ -107,7 +107,7 @@ ApiProject/
 Repos estándar JPA por entidad. **Todas las consultas nuevas usan `nativeQuery = true`** (incluye `FOR UPDATE` para cupones y stock SH). Proyecciones para vistas: `ClientLoginProjection`, `ClientSummaryProjection`, `ClientHistoryProjection`, `DashboardProjection`, `ReportDashboardProjection`, `PaymentCardDetailsProjection`, `SaleItemViewProjection`. Proyecciones nuevas: `CuponAdminProjection` (cupón + productos aplicados agregados con `string_agg`), `CuponUsageProjection` (id+discount de cupón válido), `ShProductCardProjection` (tarjeta SH con owner y primera imagen vía `LATERAL`), `ShSaleHistoryProjection` (historial segunda mano client/admin), `ProductReviewProjection` (reseña + nombre de producto/cliente) y `ProductReviewSummaryProjection` (promedio + total de estrellas). Asignaciones de cupones a clientes: `ProductCuponAssignmentProjection`, `ShProductCuponAssignmentProjection` y `ServiceCuponAssignmentProjection` (tres proyecciones de interfaz; devuelven fila `id, client_id, full_name, email, cupon, discount, cupon_date_limit, producto/servicio` y reemplazaron a los `List<Object[]>` + casteo manual en `CuponService`/`SecondHandCuponService`/`ServiceCuponService`).
 
 ### security/
-- `JwtService`: firma/valida JWT (clave `JWT_SECRET_KEY`, expiración `JWT_EXPIRATION_MS`).
+- `JwtService`: firma/valida JWT (clave `JWT_SECRET_KEY`, expiración `JWT_EXPIRATION_MS`, default 900000 = 15 min; el refresh dura 30 días).
 - `JwtAuthenticationFilter`: filtra por Bearer token.
 - `AuthenticatedUser`: principal con `id()`, `email()`, roles.
 - `OAuth2SuccessHandler`: éxito del login Google. Redirige al front con `?token=` (compatibilidad) + `?code=` (V19, canje de un solo uso, 60 s) + `?photo=`.

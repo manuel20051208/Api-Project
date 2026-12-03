@@ -98,7 +98,7 @@ DB_PASSWORD=tu_password
 DB_URL=jdbc:postgresql://localhost:5433/apiproject
 
 JWT_SECRET_KEY=una_clave_secreta_segura
-JWT_EXPIRATION_MS=86400000
+JWT_EXPIRATION_MS=900000
 
 BASIC_AUTH_USERNAME=admin
 BASIC_AUTH_PASSWORD=tu_password_basico

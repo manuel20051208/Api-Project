@@ -149,6 +149,15 @@ jobs:
 
             # La imagen la construye el job build-docker: la VM solo la baja (sin Maven en 1 GB).
             export APP_TAG=${{ github.sha }}   # tag inmutable de este commit
+            # Se guarda en el .env: asi un "docker compose up" a mano en la VM levanta esta misma
+            # version y no la imagen :latest vieja que haya quedado en disco.
+            touch .env
+            if grep -q '^APP_TAG=' .env; then
+              sed -i "s/^APP_TAG=.*/APP_TAG=${APP_TAG}/" .env
+            else
+              [ -n "$(tail -c1 .env)" ] && echo >> .env   # que la linea nueva no quede pegada a la ultima
+              echo "APP_TAG=${APP_TAG}" >> .env
+            fi
             docker compose pull                # baja postgres + la app de GHCR
             docker compose up -d --no-build --remove-orphans
             docker image prune -f              # borra imagenes viejas (disco chico)

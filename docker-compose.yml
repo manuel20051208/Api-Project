@@ -91,8 +91,10 @@ services:
       EMBEDDINGS_API_KEY: ${EMBEDDINGS_API_KEY:-}
       EMBEDDINGS_MODEL: ${EMBEDDINGS_MODEL:-text-embedding-3-small}
       EMBEDDINGS_DIMENSIONS: ${EMBEDDINGS_DIMENSIONS:-768}
-      # Logs estructurados JSON (ECS) en prod; en local (sin compose) quedan en texto.
-      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
+      # Formato de los logs. Sin LOG_FORMAT en el .env = JSON (ECS), para mandarlos a un monitoreo.
+      # LOG_FORMAT= (vacio) = texto normal de Spring Boot, para leerlos con docker logs.
+      # (Un solo "-": vacio cuenta como valor; con ":-" volveria a JSON.)
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT-ecs}
     ports:
       # 8081 en el host: el 8080 lo usa horizontal-api en la misma VM. Solo localhost:
       # el trafico publico entra por nginx (bizadmin.duckdns.org -> 127.0.0.1:8081).

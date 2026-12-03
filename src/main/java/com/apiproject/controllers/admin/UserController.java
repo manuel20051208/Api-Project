@@ -12,7 +12,6 @@ import com.apiproject.services.admin.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +20,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 @Tag(name = "User", description = "Endpoints for managing users")
-@DynamicUpdate
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/user")

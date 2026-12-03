@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest    # maquina virtual efimera que GitHub presta por ejecucion
     services:
       postgres:               # contenedor auxiliar que corre al lado del runner
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_DB: apiproject
           POSTGRES_USER: postgres

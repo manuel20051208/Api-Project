@@ -25,6 +25,7 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 public class SecondHandProductService {
     private final SecondHandProductRepository secondHandProductRepository;
     private final UserRepository userRepository;
+    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
 
     /** Catalogo publico de productos de segunda mano activos (una fila por producto, con primera imagen). */
     @Transactional(readOnly = true)
@@ -55,6 +56,7 @@ public class SecondHandProductService {
         product.setUserAdmin(userAdmin);
         product.setActive(true);
         secondHandProductRepository.save(product);
+        publishContentChanged(product.getId());
     }
 
     @Transactional
@@ -71,7 +73,9 @@ public class SecondHandProductService {
         Optional.ofNullable(productRequest.getLevelOfSecondHandProduct()).ifPresent(existing::setLevelOfSecondHandProduct);
         existing.setDescription(productRequest.getDescription());
 
-        return ShProductResponseDTO.fromEntity(secondHandProductRepository.save(existing));
+        ShProductResponseDTO saved = ShProductResponseDTO.fromEntity(secondHandProductRepository.save(existing));
+        publishContentChanged(id);
+        return saved;
     }
 
     /** Precio > 0 con 2 decimales (HALF_UP). Si es obligatorio y viene null responde 400. */
@@ -96,6 +100,13 @@ public class SecondHandProductService {
         requireOwner(product, adminId);
         product.setActive(false);
         secondHandProductRepository.save(product);
+        publishContentChanged(id);
+    }
+
+    /** Recalcular (o borrar) su embedding de busqueda despues del commit (ver ProductEmbeddingListener). */
+    private void publishContentChanged(Long productId) {
+        eventPublisher.publishEvent(new com.apiproject.events.ProductContentChangedEvent(
+                com.apiproject.DTOs.Search.ProductSearchHitDTO.SECOND_HAND, productId));
     }
 
     /** Referencia del producto validando que sea del admin (usado por el servicio de imagenes). */

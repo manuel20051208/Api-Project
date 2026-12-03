@@ -38,60 +38,66 @@ public class AuthController {
     private final OAuth2LoginCodeService oauth2LoginCodeService;
     private final EmailVerificationService emailVerificationService;
 
-    @Operation(summary = "Olvide mi contrasena: manda un enlace al correo (admin y/o cliente)",
+    @Operation(summary = "Olvide mi contrasena: manda un codigo de 6 digitos al correo (admin y/o cliente)",
             description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (no revela correos "
-                    + "registrados). El enlace vence en 30 min, sirve una vez y apunta a PASSWORD_RESET_URL?token=...; "
-                    + "maximo 3 solicitudes por cuenta cada 15 min.")
+                    + "registrados). El codigo vence en 30 min, sirve una vez y pedir otro invalida el anterior; "
+                    + "maximo 3 solicitudes por cuenta cada 15 min. El correo no lleva token en ningun enlace.")
     @ApiResponses({
-            @ApiResponse(responseCode = "202", description = "Si el correo esta registrado, se envio el enlace"),
+            @ApiResponse(responseCode = "202", description = "Si el correo esta registrado, se envio el codigo"),
             @ApiResponse(responseCode = "400", description = "Falta el email")
     })
     @PostMapping("/forgot-password")
     public ResponseEntity<Map<String, String>> forgotPassword(@RequestBody(required = false) ForgotPasswordRequestDTO request) {
         passwordResetService.requestReset(request == null ? null : request.email());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message",
-                "Si el correo esta registrado, te enviamos un enlace para restablecer la contrasena."));
+                "Si el correo esta registrado, te enviamos un codigo para restablecer la contrasena."));
     }
 
-    @Operation(summary = "Restablece la contrasena con el token del correo",
-            description = "Publico. newPassword de 8 a 72 bytes. Cambia la contrasena, invalida los demas enlaces "
-                    + "y cierra todas las sesiones de la cuenta; despues hay que iniciar sesion de nuevo.")
+    @Operation(summary = "Restablece la contrasena con email + codigo del correo",
+            description = "Publico. Body {email, code, newPassword}; code = 6 digitos (acepta espacios o guion), "
+                    + "newPassword de 8 a 72 bytes. Cambia la contrasena, invalida los demas codigos y cierra todas "
+                    + "las sesiones de la cuenta; despues hay que iniciar sesion de nuevo. Un codigo muere a los 5 "
+                    + "fallos y una cuenta no puede fallar mas de 10 veces en 24 h.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Contrasena cambiada"),
-            @ApiResponse(responseCode = "400", description = "Enlace invalido, usado o vencido, o contrasena no valida")
+            @ApiResponse(responseCode = "400", description = "Codigo invalido, usado, vencido o agotado, o contrasena no valida")
     })
     @PostMapping("/reset-password")
     public ResponseEntity<Void> resetPassword(@RequestBody(required = false) ResetPasswordRequestDTO request) {
-        passwordResetService.resetPassword(request == null ? null : request.token(),
+        passwordResetService.resetPassword(request == null ? null : request.email(),
+                request == null ? null : request.code(),
                 request == null ? null : request.newPassword());
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Verifica el correo con el token del enlace",
-            description = "Publico. El enlace vence en 24 h, sirve una vez y solo si la cuenta sigue teniendo ese correo. "
-                    + "Despues de verificar, el usuario inicia sesion normal (login con contrasena devuelve 403 mientras no verifique).")
+    @Operation(summary = "Verifica el correo con email + codigo del correo",
+            description = "Publico. Body {email, code}; code = 6 digitos (acepta espacios o guion). Vence en 24 h, sirve "
+                    + "una vez, solo el ultimo enviado y solo si la cuenta sigue teniendo ese correo; 5 fallos por codigo "
+                    + "y 10 por cuenta en 24 h. Despues de verificar, el usuario inicia sesion normal (login con "
+                    + "contrasena devuelve 403 mientras no verifique).")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Correo verificado"),
-            @ApiResponse(responseCode = "400", description = "Enlace invalido, usado o vencido")
+            @ApiResponse(responseCode = "400", description = "Codigo invalido, usado, vencido o agotado")
     })
     @PostMapping("/verify-email")
     public ResponseEntity<Void> verifyEmail(@RequestBody(required = false) VerifyEmailRequestDTO request) {
-        emailVerificationService.verify(request == null ? null : request.token());
+        emailVerificationService.verify(request == null ? null : request.email(),
+                request == null ? null : request.code());
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Reenvia el enlace de verificacion",
+    @Operation(summary = "Reenvia el codigo de verificacion",
             description = "Publico. Responde 202 con el mismo mensaje exista o no la cuenta (o si ya esta verificada); "
-                    + "maximo 3 envios por cuenta cada 15 min.")
+                    + "maximo 3 envios por cuenta cada 15 min. El codigo nuevo invalida el anterior.")
     @ApiResponses({
-            @ApiResponse(responseCode = "202", description = "Si hay una cuenta sin verificar con ese correo, se envio el enlace"),
+            @ApiResponse(responseCode = "202", description = "Si hay una cuenta sin verificar con ese correo, se envio el codigo"),
             @ApiResponse(responseCode = "400", description = "Falta el email")
     })
     @PostMapping("/resend-verification")
     public ResponseEntity<Map<String, String>> resendVerification(@RequestBody(required = false) ForgotPasswordRequestDTO request) {
         emailVerificationService.resend(request == null ? null : request.email());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message",
-                "Si hay una cuenta sin verificar con ese correo, te enviamos un nuevo enlace."));
+                "Si hay una cuenta sin verificar con ese correo, te enviamos un nuevo codigo."));
     }
 
     @Operation(summary = "Login con Google: canjea el ?code= de la redireccion por token + refreshToken",

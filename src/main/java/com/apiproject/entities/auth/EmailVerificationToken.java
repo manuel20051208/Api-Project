@@ -18,7 +18,8 @@ public class EmailVerificationToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "token_hash", nullable = false, length = 64, unique = true)
+    /** SHA-256 de accountType:userId:codigo (ver OneTimeCodes). No es unico: se busca por cuenta. */
+    @Column(name = "token_hash", nullable = false, length = 64)
     private String tokenHash;
 
     @Column(name = "user_id", nullable = false)
@@ -37,6 +38,10 @@ public class EmailVerificationToken {
 
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
+
+    /** Intentos fallidos con este codigo (muere a los OneTimeCodes.MAX_ATTEMPTS_PER_CODE). */
+    @Column(name = "attempts", nullable = false)
+    private int attempts;
 
     @Column(name = "used_at")
     private LocalDateTime usedAt;

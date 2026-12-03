@@ -22,7 +22,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -81,11 +80,22 @@ class EmailVerificationFlowTest {
                 .getResponse().getStatus();
     }
 
-    /** Espera el correo (sale en otro hilo) y saca el token del enlace. */
-    private String tokenFromMail(String to) {
-        ArgumentCaptor<String> link = ArgumentCaptor.forClass(String.class);
-        verify(mailer, timeout(5000).atLeastOnce()).send(eq(to), any(), link.capture(), any(Duration.class));
-        return UriComponentsBuilder.fromUriString(link.getValue()).build().getQueryParams().getFirst("token");
+    /** Espera el correo (sale en otro hilo) y saca el codigo de 6 digitos. */
+    private String codeFromMail(String to) {
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(5000).atLeastOnce()).send(eq(to), any(), code.capture(), any(Duration.class));
+        assertTrue(code.getValue().matches("\\d{6}"), code.getValue());
+        return code.getValue();
+    }
+
+    private int verifyEmail(String email, String code) throws Exception {
+        return postJson("/api/auth/verify-email", "{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}")
+                .getResponse().getStatus();
+    }
+
+    /** Un codigo de 6 digitos distinto del real. */
+    private static String wrong(String code) {
+        return String.format("%06d", (Integer.parseInt(code) + 1) % 1_000_000);
     }
 
     @Test
@@ -102,11 +112,12 @@ class EmailVerificationFlowTest {
                 "{\"email\":\"" + EMAIL + "\",\"password\":\"mala-clave\"}").getResponse().getStatus(),
                 "clave mala sigue siendo 401: el 403 solo sale con la contrasena correcta");
 
-        String token = tokenFromMail(EMAIL);
-        assertEquals(204, postJson("/api/auth/verify-email", "{\"token\":\"" + token + "\"}").getResponse().getStatus());
+        String code = codeFromMail(EMAIL);
+        // con espacios y mayusculas distintas en el correo tambien sirve
+        assertEquals(204, verifyEmail(" VERIFY-FLOW@test.local ", code.substring(0, 3) + " " + code.substring(3)));
         assertEquals(200, clientLogin(EMAIL));
-        // el mismo enlace no sirve dos veces
-        assertEquals(400, postJson("/api/auth/verify-email", "{\"token\":\"" + token + "\"}").getResponse().getStatus());
+        // el mismo codigo no sirve dos veces
+        assertEquals(400, verifyEmail(EMAIL, code));
     }
 
     @Test
@@ -121,8 +132,8 @@ class EmailVerificationFlowTest {
         clearInvocations(mailer);
         assertEquals(202, postJson("/api/auth/resend-verification", "{\"email\":\" VERIFY-FLOW@test.local \"}")
                 .getResponse().getStatus());
-        String token = tokenFromMail(EMAIL);
-        emailVerificationService.verify(token);
+        String code = codeFromMail(EMAIL);
+        emailVerificationService.verify(EMAIL, code);
         assertEquals(200, postJson("/api/user/login", "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\"}")
                 .getResponse().getStatus());
 
@@ -140,12 +151,14 @@ class EmailVerificationFlowTest {
         String vencido = emailVerificationService.sendVerification(id, "CLIENT", EMAIL, "C");
         jdbc.update("UPDATE email_verification_tokens SET expires_at = ? WHERE user_id = ?",
                 LocalDateTime.now().minusSeconds(1), id);
-        assertEquals(400, postJson("/api/auth/verify-email", "{\"token\":\"" + vencido + "\"}").getResponse().getStatus());
+        assertEquals(400, verifyEmail(EMAIL, vencido));
 
         String viejo = emailVerificationService.sendVerification(id, "CLIENT", EMAIL, "C");
         jdbc.update("UPDATE clients SET email = ? WHERE id = ?", EMAIL_2, id);
-        assertEquals(400, postJson("/api/auth/verify-email", "{\"token\":\"" + viejo + "\"}").getResponse().getStatus());
-        assertEquals(400, postJson("/api/auth/verify-email", "{\"token\":\"\"}").getResponse().getStatus());
+        assertEquals(400, verifyEmail(EMAIL_2, viejo));
+        assertEquals(400, verifyEmail(EMAIL, viejo));
+        assertEquals(400, verifyEmail(EMAIL_2, ""));
+        assertEquals(400, verifyEmail(EMAIL_2, "12ab56"));
         assertFalse(jdbc.queryForObject("SELECT email_verified FROM clients WHERE id = ?", Boolean.class, id));
     }
 
@@ -162,7 +175,7 @@ class EmailVerificationFlowTest {
         assertEquals(200, status);
 
         assertEquals(403, clientLogin(EMAIL_2));
-        emailVerificationService.verify(tokenFromMail(EMAIL_2));
+        emailVerificationService.verify(EMAIL_2, codeFromMail(EMAIL_2));
         assertEquals(200, clientLogin(EMAIL_2));
     }
 
@@ -171,9 +184,33 @@ class EmailVerificationFlowTest {
         long id = jdbc.queryForObject("INSERT INTO clients (full_name, email, password) VALUES ('C', ?, ?) RETURNING id",
                 Long.class, EMAIL, passwordEncoder.encode(PASSWORD));
 
-        var issued = passwordResetService.createResetTokens(EMAIL);
-        passwordResetService.resetPassword(issued.getFirst().rawToken(), "nueva-clave-9");
+        var issued = passwordResetService.createResetCodes(EMAIL);
+        passwordResetService.resetPassword(EMAIL, issued.getFirst().code(), "nueva-clave-9");
 
         assertTrue(jdbc.queryForObject("SELECT email_verified FROM clients WHERE id = ?", Boolean.class, id));
+    }
+
+    @Test
+    void cincoFallos_matanElCodigo_yDiezEn24h_bloqueanLaCuenta() throws Exception {
+        long id = jdbc.queryForObject("INSERT INTO clients (full_name, email, password) VALUES ('C', ?, ?) RETURNING id",
+                Long.class, EMAIL, passwordEncoder.encode(PASSWORD));
+
+        String primero = emailVerificationService.sendVerification(id, "CLIENT", EMAIL, "C");
+        for (int i = 0; i < 5; i++) {
+            assertEquals(400, verifyEmail(EMAIL, wrong(primero)));
+        }
+        assertEquals(400, verifyEmail(EMAIL, primero), "5 fallos: el codigo ya no sirve aunque sea el correcto");
+        // un codigo mal escrito es error de formulario: no gasta intentos
+        assertEquals(400, verifyEmail(EMAIL, "abc"));
+
+        String segundo = emailVerificationService.sendVerification(id, "CLIENT", EMAIL, "C");
+        assertEquals(400, verifyEmail(EMAIL, primero), "pedir otro invalida el anterior");
+        for (int i = 0; i < 4; i++) {
+            assertEquals(400, verifyEmail(EMAIL, wrong(segundo)));
+        }
+        // 10 fallos de la cuenta en 24 h: ni un codigo nuevo sirve hasta que pase el dia
+        String tercero = emailVerificationService.sendVerification(id, "CLIENT", EMAIL, "C");
+        assertEquals(400, verifyEmail(EMAIL, tercero));
+        assertFalse(jdbc.queryForObject("SELECT email_verified FROM clients WHERE id = ?", Boolean.class, id));
     }
 }

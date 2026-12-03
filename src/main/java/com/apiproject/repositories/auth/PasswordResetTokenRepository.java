@@ -13,9 +13,30 @@ import java.util.Optional;
 
 public interface PasswordResetTokenRepository extends JpaRepository<PasswordResetToken, Long> {
 
-    /** LOCK: dos resets simultaneos con el mismo token no pueden usarlo los dos. */
-    @Query(value = "SELECT * FROM password_reset_tokens WHERE token_hash = :hash FOR UPDATE", nativeQuery = true)
-    Optional<PasswordResetToken> lockByHash(@Param("hash") String hash);
+    /**
+     * Codigo vigente de la cuenta (pedir uno nuevo invalida los anteriores, asi que hay a lo sumo uno).
+     * LOCK: dos intentos simultaneos no usan el mismo codigo ni se saltan el conteo de fallos.
+     */
+    @Query(value = """
+            SELECT * FROM password_reset_tokens
+            WHERE account_type = :accountType AND user_id = :userId AND used_at IS NULL
+              AND expires_at > :now AND attempts < :maxAttempts
+            ORDER BY created_at DESC LIMIT 1 FOR UPDATE
+            """, nativeQuery = true)
+    Optional<PasswordResetToken> lockActive(@Param("userId") Long userId, @Param("accountType") String accountType,
+                                            @Param("now") LocalDateTime now, @Param("maxAttempts") int maxAttempts);
+
+    /** Fallos de la cuenta desde :since sumando todos sus codigos (tope diario). */
+    @Query(value = """
+            SELECT COALESCE(SUM(attempts), 0) FROM password_reset_tokens
+            WHERE account_type = :accountType AND user_id = :userId AND created_at >= :since
+            """, nativeQuery = true)
+    long sumAttemptsSince(@Param("userId") Long userId, @Param("accountType") String accountType,
+                          @Param("since") LocalDateTime since);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE password_reset_tokens SET attempts = attempts + 1 WHERE id = :id", nativeQuery = true)
+    int incrementAttempts(@Param("id") Long id);
 
     /**
      * Cuentas con ese email (sin distinguir mayusculas). Un mismo correo puede ser admin y

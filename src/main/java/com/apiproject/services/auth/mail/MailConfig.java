@@ -52,9 +52,11 @@ public class MailConfig {
 
         if (!StringUtils.hasText(host)) {
             log.warn("MAIL_HOST no configurado: los correos NO se envian{}",
-                    logLink ? " (los enlaces se escriben en el log: PASSWORD_RESET_LOG_LINK=true)" : "");
+                    logLink ? " (codigos y enlaces se escriben en el log: PASSWORD_RESET_LOG_LINK=true)" : "");
             return (to, subject, content) -> {
-                if (logLink && content.buttonUrl() != null) {
+                if (logLink && content.code() != null) {
+                    log.info("[DEV] '{}' para {}: codigo {}", subject, to, content.code());
+                } else if (logLink && content.buttonUrl() != null) {
                     log.info("[DEV] '{}' para {}: {}", subject, to, content.buttonUrl());
                 } else {
                     log.info("'{}' para {} (sin SMTP: no se envio el correo)", subject, to);
@@ -94,32 +96,46 @@ public class MailConfig {
         };
     }
 
+    /**
+     * El codigo va en el cuerpo y el boton solo abre la pagina del front, SIN datos en la URL: el
+     * click-tracking del proveedor (Brevo) reescribe los enlaces y no debe ver nada secreto.
+     */
     @Bean
-    public PasswordResetMailer passwordResetMailer(BrandedMailer mailer) {
-        return (to, name, link, validity) -> mailer.send(to, "Restablece tu contrasena", new MailTemplates.Content(
-                "Usa este enlace para elegir una contrasena nueva.",
-                "Restablece tu contrasena",
-                name,
-                List.of("Recibimos una solicitud para restablecer la contrasena de tu cuenta.",
-                        "El enlace vence en " + minutes(validity) + " y sirve una sola vez."),
-                List.of(),
-                "Elegir contrasena nueva",
-                link,
-                "Si no fuiste tu, ignora este correo: tu contrasena sigue igual."));
+    public PasswordResetMailer passwordResetMailer(
+            BrandedMailer mailer,
+            @Value("${app.password-reset.url:http://localhost:3000/reset-password}") String resetPage) {
+        return (to, name, code, validity) -> mailer.send(to, "Tu codigo para restablecer la contrasena: " + code,
+                new MailTemplates.Content(
+                        "Tu codigo es " + code + ". Vence en " + minutes(validity) + ".",
+                        "Restablece tu contrasena",
+                        name,
+                        List.of("Recibimos una solicitud para restablecer la contrasena de tu cuenta.",
+                                "Escribe este codigo en la pagina para elegir una contrasena nueva. Vence en "
+                                        + minutes(validity) + " y sirve una sola vez."),
+                        List.of(),
+                        "Ir a restablecer contrasena",
+                        resetPage,
+                        "Si no fuiste tu, ignora este correo: tu contrasena sigue igual. Nunca compartas este codigo.",
+                        code));
     }
 
     @Bean
-    public EmailVerificationMailer emailVerificationMailer(BrandedMailer mailer) {
-        return (to, name, link, validity) -> mailer.send(to, "Verifica tu correo", new MailTemplates.Content(
-                "Confirma tu correo para empezar a usar tu cuenta.",
-                "Confirma tu correo",
-                name,
-                List.of("Gracias por registrarte. Confirma que este correo es tuyo para poder iniciar sesion.",
-                        "El enlace vence en " + hours(validity) + " y sirve una sola vez."),
-                List.of(),
-                "Verificar correo",
-                link,
-                "Si no creaste una cuenta, ignora este correo."));
+    public EmailVerificationMailer emailVerificationMailer(
+            BrandedMailer mailer,
+            @Value("${app.email-verification.url:http://localhost:3000/verify-email}") String verifyPage) {
+        return (to, name, code, validity) -> mailer.send(to, "Tu codigo de verificacion: " + code,
+                new MailTemplates.Content(
+                        "Tu codigo es " + code + ". Confirma tu correo para empezar a usar tu cuenta.",
+                        "Confirma tu correo",
+                        name,
+                        List.of("Gracias por registrarte. Confirma que este correo es tuyo para poder iniciar sesion.",
+                                "Escribe este codigo en la pagina de verificacion. Vence en " + hours(validity)
+                                        + " y sirve una sola vez."),
+                        List.of(),
+                        "Ir a verificar mi correo",
+                        verifyPage,
+                        "Si no creaste una cuenta, ignora este correo. Nunca compartas este codigo.",
+                        code));
     }
 
     private static String minutes(Duration d) {

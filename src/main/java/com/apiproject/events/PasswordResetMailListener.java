@@ -25,7 +25,7 @@ public class PasswordResetMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onResetRequested(PasswordResetRequestedEvent event) {
         try {
-            mailer.send(event.email(), event.name(), event.link(), event.validity());
+            mailer.send(event.email(), event.name(), event.code(), event.validity());
         } catch (RuntimeException ex) {
             log.error("No se pudo enviar el correo de restablecimiento a {}", event.email(), ex);
         }

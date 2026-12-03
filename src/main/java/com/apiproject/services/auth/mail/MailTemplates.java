@@ -15,7 +15,11 @@ public final class MailTemplates {
     private MailTemplates() {
     }
 
-    /** Contenido de un correo: titulo, parrafos, filas opcionales (etiqueta/valor), boton y nota final. */
+    /**
+     * Contenido de un correo: titulo, parrafos, filas opcionales (etiqueta/valor), boton y nota final.
+     * code (opcional): codigo de un solo uso que se muestra grande, para escribirlo a mano. Los
+     * datos secretos van ahi y NUNCA en buttonUrl: el click-tracking del proveedor reescribe los enlaces.
+     */
     public record Content(
             String preheader,
             String title,
@@ -24,8 +28,18 @@ public final class MailTemplates {
             List<Row> rows,
             String buttonLabel,
             String buttonUrl,
-            String footnote
+            String footnote,
+            String code
     ) {
+        public Content(String preheader, String title, String greetingName, List<String> paragraphs,
+                       List<Row> rows, String buttonLabel, String buttonUrl, String footnote) {
+            this(preheader, title, greetingName, paragraphs, rows, buttonLabel, buttonUrl, footnote, null);
+        }
+
+        @Override
+        public String toString() {
+            return "Content[title=" + title + "]"; // sin el codigo
+        }
     }
 
     public record Row(String label, String value) {
@@ -42,6 +56,13 @@ public final class MailTemplates {
         for (String p : c.paragraphs()) {
             body.append("<p style=\"margin:0 0 16px;font-size:15px;line-height:1.6;color:#374151;\">")
                     .append(esc(p)).append("</p>");
+        }
+        if (c.code() != null) {
+            body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:8px 0 24px;\"><tr>")
+                    .append("<td align=\"center\" style=\"padding:18px 12px;background:#f3f4f6;border-radius:10px;")
+                    .append("font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:34px;font-weight:700;")
+                    .append("letter-spacing:10px;color:").append(color).append(";\">")
+                    .append(esc(c.code())).append("</td></tr></table>");
         }
         if (c.rows() != null && !c.rows().isEmpty()) {
             body.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" ")
@@ -96,6 +117,9 @@ public final class MailTemplates {
         sb.append(greeting(c.greetingName())).append("\n\n");
         for (String p : c.paragraphs()) {
             sb.append(p).append("\n\n");
+        }
+        if (c.code() != null) {
+            sb.append("Tu codigo: ").append(c.code()).append("\n\n");
         }
         if (c.rows() != null) {
             for (Row r : c.rows()) {

@@ -24,7 +24,7 @@ public class EmailVerificationMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onVerificationRequested(EmailVerificationRequestedEvent event) {
         try {
-            mailer.send(event.email(), event.name(), event.link(), event.validity());
+            mailer.send(event.email(), event.name(), event.code(), event.validity());
         } catch (RuntimeException ex) {
             log.error("No se pudo enviar el correo de verificacion a {}", event.email(), ex);
         }

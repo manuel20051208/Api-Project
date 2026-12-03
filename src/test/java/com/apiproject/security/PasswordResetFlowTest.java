@@ -76,41 +76,46 @@ class PasswordResetFlowTest {
         String refresh = refreshTokenService.issue(id, "CLIENT");
 
         // mayusculas distintas: igual encuentra la cuenta
-        List<IssuedReset> issued = passwordResetService.createResetTokens("  RESET-FLOW@test.local ");
+        List<IssuedReset> issued = passwordResetService.createResetCodes("  RESET-FLOW@test.local ");
         assertEquals(1, issued.size());
         assertEquals("CLIENT", issued.getFirst().accountType());
 
-        passwordResetService.resetPassword(issued.getFirst().rawToken(), "nueva-clave-2");
+        String code = issued.getFirst().code();
+        assertTrue(code.matches("\\d{6}"), code);
+        passwordResetService.resetPassword(" reset-FLOW@test.local", code, "nueva-clave-2");
 
         assertTrue(passwordEncoder.matches("nueva-clave-2", storedPassword("clients", id)));
         // el refresh de antes ya no sirve
         assertThrows(ResponseStatusException.class, () -> refreshTokenService.refresh(refresh));
-        // el mismo enlace no se puede usar dos veces
-        assertBadRequest(() -> passwordResetService.resetPassword(issued.getFirst().rawToken(), "otra-clave-3"));
+        // el mismo codigo no se puede usar dos veces
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, code, "otra-clave-3"));
     }
 
     @Test
-    void usarUnEnlace_invalidaLosDemasDeLaCuenta() {
+    void pedirOtroCodigo_invalidaElAnterior() {
         long id = admin("vieja-clave-1");
-        String first = passwordResetService.createResetTokens(EMAIL).getFirst().rawToken();
-        String second = passwordResetService.createResetTokens(EMAIL).getFirst().rawToken();
+        String first = passwordResetService.createResetCodes(EMAIL).getFirst().code();
+        String second = passwordResetService.createResetCodes(EMAIL).getFirst().code();
 
-        passwordResetService.resetPassword(second, "nueva-clave-2");
+        if (!first.equals(second)) { // 1 en un millon: salieron iguales
+            assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, first, "otra-clave-3"));
+        }
+        passwordResetService.resetPassword(EMAIL, second, "nueva-clave-2");
         assertTrue(passwordEncoder.matches("nueva-clave-2", storedPassword("users", id)));
-        assertBadRequest(() -> passwordResetService.resetPassword(first, "otra-clave-3"));
     }
 
     @Test
-    void enlaceVencido_tokenInventado_yClaveCorta_son400() {
+    void codigoVencido_inventado_deOtroCorreo_yClaveCorta_son400() {
         client("vieja-clave-1");
-        String raw = passwordResetService.createResetTokens(EMAIL).getFirst().rawToken();
+        String raw = passwordResetService.createResetCodes(EMAIL).getFirst().code();
 
-        assertBadRequest(() -> passwordResetService.resetPassword(raw, "corta"));
-        assertBadRequest(() -> passwordResetService.resetPassword("token-inventado", "nueva-clave-2"));
-        assertBadRequest(() -> passwordResetService.resetPassword(raw, "x".repeat(73)));
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, raw, "corta"));
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, "codigo", "nueva-clave-2"));
+        assertBadRequest(() -> passwordResetService.resetPassword("otro@test.local", raw, "nueva-clave-2"));
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, raw, "x".repeat(73)));
 
         jdbc.update("UPDATE password_reset_tokens SET expires_at = now() - INTERVAL '1 minute' WHERE user_id IN (SELECT id FROM clients WHERE email = ?)", EMAIL);
-        assertBadRequest(() -> passwordResetService.resetPassword(raw, "nueva-clave-2"));
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, raw, "nueva-clave-2"));
     }
 
     @Test
@@ -118,14 +123,14 @@ class PasswordResetFlowTest {
         admin("a-clave-123");
         client("c-clave-123");
 
-        assertEquals(2, passwordResetService.createResetTokens(EMAIL).size());
-        passwordResetService.createResetTokens(EMAIL);
-        passwordResetService.createResetTokens(EMAIL);
-        assertEquals(0, passwordResetService.createResetTokens(EMAIL).size()); // 4.a solicitud: ignorada
+        assertEquals(2, passwordResetService.createResetCodes(EMAIL).size());
+        passwordResetService.createResetCodes(EMAIL);
+        passwordResetService.createResetCodes(EMAIL);
+        assertEquals(0, passwordResetService.createResetCodes(EMAIL).size()); // 4.a solicitud: ignorada
     }
 
     @Test
-    void endpoints_publicos_respuestaIgualExistaONo_yCorreoConElEnlace() throws Exception {
+    void endpoints_publicos_respuestaIgualExistaONo_yCorreoConElCodigo() throws Exception {
         long id = client("vieja-clave-1");
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
 
@@ -139,19 +144,32 @@ class PasswordResetFlowTest {
         assertEquals(existing, missing.getContentAsString());   // no revela si el correo existe
 
         // el correo sale despues del commit, en otro hilo
-        var link = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(mailer, timeout(5000).times(1)).send(eq(EMAIL), eq("Cliente Reset"), link.capture(), eq(Duration.ofMinutes(30)));
-        assertTrue(link.getValue().contains("/reset-password?token="), link.getValue());
-        String token = link.getValue().substring(link.getValue().indexOf("token=") + "token=".length());
+        var captured = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(mailer, timeout(5000).times(1)).send(eq(EMAIL), eq("Cliente Reset"), captured.capture(), eq(Duration.ofMinutes(30)));
+        String code = captured.getValue();
+        assertTrue(code.matches("\\d{6}"), code);
 
         assertEquals(400, mvc.perform(post("/api/auth/reset-password").contentType("application/json")
-                .content("{\"token\":\"" + token + "\",\"newPassword\":\"corta\"}")).andReturn().getResponse().getStatus());
+                .content("{\"email\":\"" + EMAIL + "\",\"code\":\"" + code + "\",\"newPassword\":\"corta\"}")).andReturn().getResponse().getStatus());
         assertEquals(204, mvc.perform(post("/api/auth/reset-password").contentType("application/json")
-                .content("{\"token\":\"" + token + "\",\"newPassword\":\"nueva-clave-2\"}")).andReturn().getResponse().getStatus());
+                .content("{\"email\":\"" + EMAIL + "\",\"code\":\"" + code + "\",\"newPassword\":\"nueva-clave-2\"}")).andReturn().getResponse().getStatus());
         assertTrue(passwordEncoder.matches("nueva-clave-2", storedPassword("clients", id)));
 
         assertEquals(400, mvc.perform(post("/api/auth/forgot-password").contentType("application/json")
                 .content("{\"email\":\"  \"}")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void cincoFallos_matanElCodigo_aunqueDespuesLlegueElCorrecto() {
+        long id = client("vieja-clave-1");
+        String code = passwordResetService.createResetCodes(EMAIL).getFirst().code();
+        String wrong = String.format("%06d", (Integer.parseInt(code) + 1) % 1_000_000);
+
+        for (int i = 0; i < 5; i++) {
+            assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, wrong, "nueva-clave-2"));
+        }
+        assertBadRequest(() -> passwordResetService.resetPassword(EMAIL, code, "nueva-clave-2"));
+        assertTrue(passwordEncoder.matches("vieja-clave-1", storedPassword("clients", id)));
     }
 
     private static void assertBadRequest(org.junit.jupiter.api.function.Executable call) {

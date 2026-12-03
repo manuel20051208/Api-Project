@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -27,12 +26,14 @@ import java.util.List;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 /**
- * "Olvide mi contrasena" para admins y clientes.
+ * "Olvide mi contrasena" para admins y clientes, con un codigo de 6 digitos (V24; antes era un
+ * enlace con token, que el click-tracking del correo reescribia).
  * <ol>
- *   <li>{@link #requestReset}: por cada cuenta con ese email crea un token (solo el hash en BD)
- *       y, tras el commit, se manda el enlace por correo. Nunca dice si el email existe.</li>
- *   <li>{@link #resetPassword}: canjea el token (una vez, antes de vencer), cambia la contrasena,
- *       invalida los demas enlaces de la cuenta y cierra todas sus sesiones (refresh tokens).</li>
+ *   <li>{@link #requestReset}: por cada cuenta con ese email crea un codigo (solo el hash en BD),
+ *       invalida los anteriores y, tras el commit, lo manda por correo. Nunca dice si el email existe.</li>
+ *   <li>{@link #resetPassword}: email + codigo + contrasena nueva. Una vez, antes de vencer y con
+ *       tope de intentos (ver {@link OneTimeCodes}); cambia la contrasena, invalida los demas
+ *       codigos de la cuenta y cierra todas sus sesiones (refresh tokens).</li>
  * </ol>
  */
 @Slf4j
@@ -47,7 +48,7 @@ public class PasswordResetService {
     static final int MAX_REQUESTS_PER_WINDOW = 3;
     static final Duration REQUEST_WINDOW = Duration.ofMinutes(15);
 
-    static final String INVALID_LINK = "El enlace no es valido o ya vencio. Pide uno nuevo.";
+    static final String INVALID_CODE = "El codigo no es valido o ya vencio. Revisalo o pide uno nuevo.";
 
     private final PasswordResetTokenRepository tokenRepository;
     private final UserRepository userRepository;
@@ -56,14 +57,11 @@ public class PasswordResetService {
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
 
-    @Value("${app.password-reset.url:http://localhost:3000/reset-password}")
-    private String resetUrl;
-
     @Value("${app.password-reset.ttl-minutes:30}")
     private long ttlMinutes;
 
-    /** Enlace emitido (el raw solo existe aqui y en el correo). Publico para los tests. */
-    public record IssuedReset(String rawToken, String email, String name, String accountType, Long userId) {
+    /** Codigo emitido (en claro solo existe aqui y en el correo). Publico para los tests. */
+    public record IssuedReset(String code, String email, String name, String accountType, Long userId) {
         @Override
         public String toString() {
             return "IssuedReset[" + accountType + " " + userId + "]";
@@ -77,15 +75,15 @@ public class PasswordResetService {
     @Transactional
     public void requestReset(String email) {
         Duration validity = Duration.ofMinutes(ttlMinutes);
-        for (IssuedReset issued : createResetTokens(email)) {
+        for (IssuedReset issued : createResetCodes(email)) {
             eventPublisher.publishEvent(new PasswordResetRequestedEvent(
-                    issued.email(), issued.name(), buildLink(issued.rawToken()), validity));
+                    issued.email(), issued.name(), issued.code(), validity));
         }
     }
 
-    /** Crea los tokens sin mandar correos. Lo usa requestReset; los tests lo llaman directo. */
+    /** Crea los codigos sin mandar correos. Lo usa requestReset; los tests lo llaman directo. */
     @Transactional
-    public List<IssuedReset> createResetTokens(String email) {
+    public List<IssuedReset> createResetCodes(String email) {
         if (!StringUtils.hasText(email)) {
             throw new ResponseStatusException(BAD_REQUEST, "El email es obligatorio");
         }
@@ -100,61 +98,75 @@ public class PasswordResetService {
                 log.warn("Limite de solicitudes de restablecimiento para {} {}", account.getAccountType(), account.getId());
                 continue; // silencioso: la respuesta es la misma
             }
-            String raw = newRawToken();
+            // solo vale el ultimo codigo enviado
+            tokenRepository.markAllUsed(account.getId(), account.getAccountType(), now);
+            String code = OneTimeCodes.newCode();
             PasswordResetToken token = new PasswordResetToken();
-            token.setTokenHash(hash(raw));
+            token.setTokenHash(OneTimeCodes.hash(account.getAccountType(), account.getId(), code));
             token.setUserId(account.getId());
             token.setAccountType(account.getAccountType());
             token.setCreatedAt(now);
             token.setExpiresAt(now.plusMinutes(ttlMinutes));
             tokenRepository.save(token);
-            issued.add(new IssuedReset(raw, account.getEmail(), account.getName(), account.getAccountType(), account.getId()));
+            issued.add(new IssuedReset(code, account.getEmail(), account.getName(), account.getAccountType(), account.getId()));
         }
         return issued;
     }
 
-    /** Paso 2. Token invalido, usado o vencido = 400 con el mismo mensaje (no se distingue cual). */
-    @Transactional
-    public void resetPassword(String rawToken, String newPassword) {
-        if (!StringUtils.hasText(rawToken)) {
-            throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
+    /**
+     * Paso 2. Codigo mal escrito, equivocado, usado, vencido o agotado = 400 con el mismo mensaje
+     * (no se distingue cual). Un fallo suma un intento aunque se responda 400 (noRollbackFor).
+     * Si el mismo correo es admin y cliente, el codigo dice cual de las dos cuentas cambia.
+     */
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public void resetPassword(String email, String rawCode, String newPassword) {
+        String code = OneTimeCodes.normalize(rawCode);
+        if (!StringUtils.hasText(email) || code == null) {
+            throw new ResponseStatusException(BAD_REQUEST, INVALID_CODE);
         }
         validateNewPassword(newPassword);
 
-        PasswordResetToken token = tokenRepository.lockByHash(hash(rawToken.trim()))
-                .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, INVALID_LINK));
         LocalDateTime now = LocalDateTime.now();
-        if (token.getUsedAt() != null || token.getExpiresAt().isBefore(now)) {
-            throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
+        List<PasswordResetToken> candidates = new ArrayList<>();
+        for (ResetAccountProjection account : tokenRepository.findAccountsByEmail(email.trim())) {
+            if (tokenRepository.sumAttemptsSince(account.getId(), account.getAccountType(), now.minusHours(24))
+                    >= OneTimeCodes.MAX_FAILED_ATTEMPTS_PER_DAY) {
+                continue;
+            }
+            tokenRepository.lockActive(account.getId(), account.getAccountType(), now,
+                    OneTimeCodes.MAX_ATTEMPTS_PER_CODE).ifPresent(candidates::add);
+        }
+
+        PasswordResetToken token = candidates.stream()
+                .filter(t -> OneTimeCodes.matches(t.getTokenHash(), t.getAccountType(), t.getUserId(), code))
+                .findFirst()
+                .orElse(null);
+        if (token == null) {
+            candidates.forEach(t -> tokenRepository.incrementAttempts(t.getId()));
+            throw new ResponseStatusException(BAD_REQUEST, INVALID_CODE);
         }
 
         String encoded = passwordEncoder.encode(newPassword);
         if (RefreshTokenService.ADMIN.equals(token.getAccountType())) {
-            if (!userRepository.existsById(token.getUserId())) {
-                throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
-            }
             userRepository.updatePasswordById(token.getUserId(), encoded);
             userRepository.markEmailVerified(token.getUserId());
         } else {
-            if (!clientRepository.existsById(token.getUserId())) {
-                throw new ResponseStatusException(BAD_REQUEST, INVALID_LINK);
-            }
             clientRepository.updatePasswordById(token.getUserId(), encoded);
             clientRepository.markEmailVerified(token.getUserId());
         }
 
-        // este y cualquier otro enlace pendiente de la cuenta quedan inservibles
+        // este y cualquier otro codigo pendiente de la cuenta quedan inservibles
         tokenRepository.markAllUsed(token.getUserId(), token.getAccountType(), now);
         // quien tuviera una sesion abierta (p.ej. quien robo la contrasena) la pierde
         refreshTokenService.revokeAll(token.getUserId(), token.getAccountType());
     }
 
-    /** Limpieza diaria de tokens vencidos (3:40 am). */
+    /** Limpieza diaria de codigos vencidos hace mas de 24 h (3:40 am): el tope diario de fallos los necesita. */
     @Scheduled(cron = "0 40 3 * * *")
     @Transactional
     public void purgeExpired() {
-        int deleted = tokenRepository.deleteExpiredBefore(LocalDateTime.now());
-        log.info("Limpieza de tokens de restablecimiento vencidos: {}", deleted);
+        int deleted = tokenRepository.deleteExpiredBefore(LocalDateTime.now().minusHours(24));
+        log.info("Limpieza de codigos de restablecimiento vencidos: {}", deleted);
     }
 
     // ================= Helpers =================
@@ -171,20 +183,5 @@ public class PasswordResetService {
             throw new ResponseStatusException(BAD_REQUEST,
                     "La nueva contrasena no puede superar " + MAX_PASSWORD_BYTES + " bytes");
         }
-    }
-
-    private String buildLink(String rawToken) {
-        return UriComponentsBuilder.fromUriString(resetUrl)
-                .queryParam("token", rawToken)
-                .build()
-                .toUriString();
-    }
-
-    private static String newRawToken() {
-        return OpaqueTokens.newRawToken();
-    }
-
-    static String hash(String raw) {
-        return OpaqueTokens.sha256(raw);
     }
 }

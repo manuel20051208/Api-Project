@@ -24,6 +24,8 @@ public interface CuponRepository extends JpaRepository<Cupon, Long> {
                    c.cupon_date_limit,
                    c.discount,
                    c.quantity,
+                   c.start_date,
+                   c.applies_to_all,
                    u.id AS owner_id,
                    COALESCE(string_agg(DISTINCT p.name, ', '), '') AS applied_products,
                    COALESCE(string_agg(DISTINCT pca.product_id::TEXT, ','), '') AS applied_product_ids
@@ -50,16 +52,19 @@ public interface CuponRepository extends JpaRepository<Cupon, Long> {
 
     boolean existsByCuponCodeIgnoreCaseAndIdNot(String cuponCode, Long id);
 
+    Optional<Cupon> findByCuponCodeIgnoreCase(String cuponCode);
+
     /** Devuelve el cupón si está vigente, con usos y vinculado a ese producto (para validar antes de comprar). */
     @Query(value = """
             SELECT c.id AS cupon_id, c.discount AS discount
             FROM cupons c
-                     JOIN product_cupons_applied pca ON pca.cupons_id = c.id
                      JOIN products p ON p.id = :productId
+                     LEFT JOIN product_cupons_applied pca ON pca.cupons_id = c.id AND pca.product_id = p.id
             WHERE LOWER(c.cupon_code) = LOWER(:code)
-              AND pca.product_id = :productId
+              AND (c.applies_to_all = TRUE OR pca.product_id IS NOT NULL)
               AND p.id_users = c.user_id
               AND c.cupon_date_limit >= :now
+              AND (c.start_date IS NULL OR c.start_date <= :now)
               AND (c.quantity IS NULL OR c.quantity > 0)
             LIMIT 1
             """, nativeQuery = true)

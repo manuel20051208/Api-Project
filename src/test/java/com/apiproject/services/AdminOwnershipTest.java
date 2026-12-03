@@ -97,7 +97,7 @@ class AdminOwnershipTest {
         cupon.setUserAdmin(owner());
         when(cuponRepository.lockById(3L)).thenReturn(Optional.of(cupon));
         CuponRequestDTO request = new CuponRequestDTO(
-                "MIO10", LocalDateTime.now().plusDays(3), BigDecimal.TEN, 5, List.of(1L));
+                "MIO10", LocalDateTime.now().plusDays(3), BigDecimal.TEN, 5, List.of(1L), null);
 
         assertForbidden(() -> cuponService.update(3L, request, OTHER_ADMIN_ID));
         assertForbidden(() -> cuponService.delete(3L, OTHER_ADMIN_ID));

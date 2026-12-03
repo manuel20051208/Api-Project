@@ -30,7 +30,7 @@ class CuponServiceDuplicateCodeTest {
     void create_codigoYaExistente_409SinGuardar() {
         when(cuponRepository.existsByCuponCodeIgnoreCase("PROMO10")).thenReturn(true);
         CuponRequestDTO request = new CuponRequestDTO(
-                "PROMO10",LocalDateTime.now().plusDays(5), BigDecimal.TEN, 5, List.of(1L));
+                "PROMO10",LocalDateTime.now().plusDays(5), BigDecimal.TEN, 5, List.of(1L), null);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> service.create(request, 7L));
 

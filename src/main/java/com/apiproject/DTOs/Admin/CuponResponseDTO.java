@@ -16,7 +16,9 @@ public record CuponResponseDTO(
         Integer quantity,
         boolean active,
         Long ownerId,
-        List<Long> productIds
+        List<Long> productIds,
+        LocalDateTime startDate,
+        boolean appliesToAll
 ) {
     public static CuponResponseDTO fromProjection(CuponAdminProjection projection, List<Long> productIds) {
         return new CuponResponseDTO(
@@ -25,9 +27,11 @@ public record CuponResponseDTO(
                 projection.getCuponDateLimit(),
                 projection.getDiscount(),
                 projection.getQuantity(),
-                isUsable(projection.getCuponDateLimit(), projection.getQuantity()),
+                isUsable(projection.getCuponDateLimit(), projection.getQuantity(), projection.getStartDate()),
                 projection.getOwnerId(),
-                productIds
+                productIds,
+                projection.getStartDate(),
+                projection.getAppliesToAll()
         );
     }
 
@@ -38,15 +42,22 @@ public record CuponResponseDTO(
                 cupon.getCuponDateLimit(),
                 cupon.getDiscount(),
                 cupon.getQuantity(),
-                isUsable(cupon.getCuponDateLimit(), cupon.getQuantity()),
+                isUsable(cupon.getCuponDateLimit(), cupon.getQuantity(), cupon.getStartDate()),
                 ownerId,
-                productIds
+                productIds,
+                cupon.getStartDate(),
+                cupon.isAppliesToAll()
         );
     }
 
     public static boolean isUsable(LocalDateTime cuponDateLimit, Integer quantity) {
+        return isUsable(cuponDateLimit, quantity, null);
+    }
+
+    public static boolean isUsable(LocalDateTime cuponDateLimit, Integer quantity, LocalDateTime startDate) {
         return cuponDateLimit != null
                 && cuponDateLimit.isAfter(LocalDateTime.now())
+                && (startDate == null || !startDate.isAfter(LocalDateTime.now()))
                 && (quantity == null || quantity > 0);
     }
 }

@@ -10,6 +10,8 @@ public interface CuponAdminProjection {
     LocalDateTime getCuponDateLimit();
     BigDecimal getDiscount();
     Integer getQuantity();
+    LocalDateTime getStartDate();
+    Boolean getAppliesToAll();
     Long getOwnerId();
     String getAppliedProducts();
     String getAppliedProductIds();

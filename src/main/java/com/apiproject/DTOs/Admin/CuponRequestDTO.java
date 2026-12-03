@@ -10,6 +10,7 @@ public record CuponRequestDTO(
         LocalDateTime cuponDateLimit,
         BigDecimal discount,
         Integer quantity,
-        List<Long> productIds
+        List<Long> productIds,
+        LocalDateTime startDate
 ) {
 }

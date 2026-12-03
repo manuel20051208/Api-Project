@@ -5,6 +5,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import com.apiproject.config.CacheConstants;
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
@@ -96,6 +97,82 @@ public class CuponService {
                 productCuponRepository.findProductIdsByCuponId(saved.getId()));
     }
 
+    @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CUPONS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CUPON_ASSIGNMENTS, allEntries = true)
+    })
+    @Transactional
+    public CuponResponseDTO createBasic(BasicCouponRequestDTO request, Long adminId) {
+        String code = validateBasicRequest(request);
+        if (cuponRepository.existsByCuponCodeIgnoreCase(code)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + code);
+        }
+        Cupon cupon = new Cupon();
+        applyBasicFields(cupon, request, code);
+        cupon.setQuantity(null);
+        cupon.setAppliesToAll(true);
+        cupon.setUserAdmin(userRepository.getReferenceById(adminId));
+        return CuponResponseDTO.fromEntity(cuponRepository.save(cupon), adminId, List.of());
+    }
+
+    /**
+     * Edita un cupon basico propio (codigo, fechas y %) sin volverlo avanzado.
+     * Si el cupon es avanzado responde 409: ese se edita con PUT /api/cupons/{id}.
+     */
+    @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CUPONS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CUPON_ASSIGNMENTS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CLIENT_CUPONS, allEntries = true)
+    })
+    @Transactional
+    public CuponResponseDTO updateBasic(Long id, BasicCouponRequestDTO request, Long adminId) {
+        String code = validateBasicRequest(request);
+        Cupon cupon = cuponRepository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Cupon not found: " + id));
+        requireOwner(cupon, adminId);
+        if (!cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Este cupon es avanzado: editalo con PUT /api/cupons/" + id);
+        }
+        if (cuponRepository.existsByCuponCodeIgnoreCaseAndIdNot(code, id)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + code);
+        }
+        applyBasicFields(cupon, request, code);
+        return CuponResponseDTO.fromEntity(cupon, adminId, List.of());
+    }
+
+    /** Valida el body del cupon basico y devuelve el codigo recortado. */
+    private static String validateBasicRequest(BasicCouponRequestDTO request) {
+        if (request == null || request.cuponCode() == null || request.cuponCode().isBlank()) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode es obligatorio");
+        }
+        String code = request.cuponCode().trim();
+        if (code.length() > 15) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode no puede superar 15 caracteres");
+        }
+        if (!code.matches("[A-Za-z0-9]+")) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode solo puede contener letras y numeros");
+        }
+        if (request.startDate() == null || request.endDate() == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate y endDate son obligatorias");
+        }
+        if (!request.endDate().isAfter(LocalDateTime.now()) || !request.endDate().isAfter(request.startDate())) {
+            throw new ResponseStatusException(BAD_REQUEST, "endDate debe ser futura y posterior a startDate");
+        }
+        if (request.discount() == null || request.discount().signum() <= 0
+                || request.discount().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "discount debe ser mayor que cero y hasta 100");
+        }
+        return code;
+    }
+
+    private static void applyBasicFields(Cupon cupon, BasicCouponRequestDTO request, String code) {
+        cupon.setCuponCode(code);
+        cupon.setStartDate(request.startDate());
+        cupon.setCuponDateLimit(request.endDate());
+        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+    }
+
     /** Lista los cupones del admin con los ids de productos aplicados (agregados con string_agg en SQL). */
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.CUPONS, key = "#adminId", sync = true)
@@ -127,6 +204,10 @@ public class CuponService {
 
         applyFields(cupon, request);
         if (request.productIds() != null) {
+            if (!request.productIds().isEmpty()) {
+                validateProductsOwned(request.productIds(), adminId);
+                cupon.setAppliesToAll(false);
+            }
             productCuponRepository.deleteByCuponId(cupon.getId()); // limpia enlaces viejos
             replaceProducts(cupon, request.productIds());          // y crea los nuevos
         }
@@ -163,6 +244,11 @@ public class CuponService {
      */
     @Transactional(readOnly = true)
     public CuponValidationResponseDTO validateForProduct(String code, Long productId) {
+        if (code != null && cuponRepository.findByCuponCodeIgnoreCase(code)
+                .filter(c -> c.getStartDate() != null && c.getStartDate().isAfter(LocalDateTime.now()))
+                .isPresent()) {
+            return CuponValidationResponseDTO.invalid("El cupon aun no esta vigente");
+        }
         return cuponRepository.findValidForProduct(code, productId, LocalDateTime.now())
                 .map(usage -> new CuponValidationResponseDTO(
                         true,
@@ -194,6 +280,9 @@ public class CuponService {
                 .orElseThrow(() -> new ResponseStatusException(CONFLICT, "El cupon no existe: " + code));
 
         // 1) Vigencia y usos disponibles
+        if (cupon.getStartDate() != null && cupon.getStartDate().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(CONFLICT, "El cupon aun no esta vigente");
+        }
         if (cupon.getCuponDateLimit().isBefore(LocalDateTime.now())) {
             throw new ResponseStatusException(CONFLICT, "El cupon esta expirado");
         }
@@ -202,13 +291,13 @@ public class CuponService {
         }
 
         Long cuponOwnerId = cupon.getUserAdmin().getId();
-        Set<Long> linkedProducts = new LinkedHashSet<>(
+        Set<Long> linkedProducts = cupon.isAppliesToAll() ? Set.of() : new LinkedHashSet<>(
                 productCuponRepository.findProductIdsByCuponId(cupon.getId())); // productos vinculados al cupón
 
         // 2) Elegibles = del carrito, los que son del admin del cupón Y están vinculados
         List<Long> elegibles = carritoProductIds.stream()
                 .filter(id -> cuponOwnerId.equals(productoOwnerFn.apply(id)))
-                .filter(linkedProducts::contains)
+                .filter(id -> cupon.isAppliesToAll() || linkedProducts.contains(id))
                 .toList();
 
         if (elegibles.isEmpty()) {
@@ -305,6 +394,7 @@ public class CuponService {
         cupon.setCuponDateLimit(request.cuponDateLimit());
         cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
         cupon.setQuantity(request.quantity());
+        cupon.setStartDate(request.startDate());
     }
 
     /** Crea (y guarda) una fila product_cupons_applied por cada producto, sin duplicados. */
@@ -332,6 +422,9 @@ public class CuponService {
         }
         if (request.cuponDateLimit() == null || request.cuponDateLimit().isBefore(LocalDateTime.now())) {
             throw new ResponseStatusException(BAD_REQUEST, "cuponDateLimit debe ser una fecha futura");
+        }
+        if (request.startDate() != null && !request.startDate().isBefore(request.cuponDateLimit())) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate debe ser anterior a cuponDateLimit");
         }
         if (request.discount() == null || request.discount().signum() <= 0 || request.discount().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new ResponseStatusException(BAD_REQUEST, "discount debe estar entre 0 y 100 (porcentaje)");
@@ -414,6 +507,9 @@ public class CuponService {
         Cupon cupon = cuponRepository.lockById(request.cuponId()) // LOCK para no duplicar asignaciones en paralelo
                 .orElseThrow(() -> new ResourceNotFoundException("Cupon not found: " + request.cuponId()));
         requireOwner(cupon, adminId);
+        if (cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT, "Un cupon basico es publico: para asignarlo a clientes conviertelo en avanzado eligiendo productos");
+        }
         // El limite por cliente no puede superar los usos definidos al crear el cupon
         CouponUsageLimitValidator.validate(cupon.getQuantity(), request.usageLimit());
 
@@ -522,6 +618,9 @@ public class CuponService {
         Cupon cupon = cuponRepository.lockById(requestDTO.cuponId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cupon not found: " + requestDTO.cuponId()));
         requireOwner(cupon, adminId);
+        if (cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT, "Un cupon basico es publico: para asignarlo a clientes conviertelo en avanzado eligiendo productos");
+        }
         // El limite por cliente no puede superar los usos definidos al crear el cupon
         CouponUsageLimitValidator.validate(cupon.getQuantity(), requestDTO.usageLimit());
 

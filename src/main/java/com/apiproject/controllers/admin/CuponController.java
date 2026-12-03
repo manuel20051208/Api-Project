@@ -1,6 +1,7 @@
 package com.apiproject.controllers.admin;
 
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
@@ -39,6 +40,26 @@ public class CuponController {
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
         return cuponService.create(request, authenticatedUser.id());
+    }
+
+    @Operation(summary = "Crear un cupon basico publico para todos los productos de la tienda (ADMIN)")
+    @PostMapping("/basic")
+    public CuponResponseDTO createBasic(
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return cuponService.createBasic(request, authenticatedUser.id());
+    }
+
+    @Operation(summary = "Editar un cupon basico (codigo, fechas y %) sin volverlo avanzado (ADMIN)",
+            description = "409 si el cupon es avanzado (se edita con PUT /api/cupons/{id}) o si el codigo ya existe.")
+    @PutMapping("/basic/{id}")
+    public CuponResponseDTO updateBasic(
+            @PathVariable Long id,
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return cuponService.updateBasic(id, request, authenticatedUser.id());
     }
 
     @Operation(summary = "Listar los cupones del admin autenticado")

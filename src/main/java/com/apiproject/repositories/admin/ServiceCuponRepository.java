@@ -3,7 +3,6 @@ package com.apiproject.repositories.admin;
 import com.apiproject.entities.admin.ServiceCupon;
 import com.apiproject.repositories.projection.CuponAdminProjection;
 import com.apiproject.repositories.projection.CuponUsageProjection;
-import com.apiproject.repositories.projection.ServiceCuponAdminProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -35,7 +34,7 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
             WHERE c.user_id = :adminId
             ORDER BY c.id DESC
             """, nativeQuery = true)
-    List<ServiceCuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+    List<CuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
 
     @Query(value = "SELECT EXISTS (SELECT 1 FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code))", nativeQuery = true)
     boolean existsCodeForOwner(@Param("code") String code, @Param("ownerId") Long ownerId);

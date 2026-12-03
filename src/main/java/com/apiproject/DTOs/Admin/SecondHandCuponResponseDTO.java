@@ -2,7 +2,7 @@ package com.apiproject.DTOs.Admin;
 
 import java.math.BigDecimal;
 
-import com.apiproject.repositories.projection.SecondHandCuponAdminProjection;
+import com.apiproject.repositories.projection.CuponAdminProjection;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,7 +19,7 @@ public record SecondHandCuponResponseDTO(
         LocalDateTime startDate,
         boolean appliesToAll
 ) {
-    public static SecondHandCuponResponseDTO fromProjection(SecondHandCuponAdminProjection projection, List<Long> shProductIds) {
+    public static SecondHandCuponResponseDTO fromProjection(CuponAdminProjection projection, List<Long> shProductIds) {
         return new SecondHandCuponResponseDTO(
                 projection.getId(),
                 projection.getCuponCode(),

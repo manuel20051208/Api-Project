@@ -3,7 +3,7 @@ package com.apiproject.DTOs.Admin;
 import java.math.BigDecimal;
 
 import com.apiproject.entities.admin.ServiceCupon;
-import com.apiproject.repositories.projection.ServiceCuponAdminProjection;
+import com.apiproject.repositories.projection.CuponAdminProjection;
 
 import java.time.LocalDateTime;
 
@@ -18,7 +18,7 @@ public record ServiceCuponResponseDTO(
         LocalDateTime startDate,
         boolean appliesToAll
 ) {
-    public static ServiceCuponResponseDTO fromProjection(ServiceCuponAdminProjection projection) {
+    public static ServiceCuponResponseDTO fromProjection(CuponAdminProjection projection) {
         return new ServiceCuponResponseDTO(
                 projection.getId(),
                 projection.getCuponCode(),

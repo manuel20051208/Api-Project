@@ -1,7 +1,7 @@
 package com.apiproject.repositories.admin;
 
 import com.apiproject.entities.admin.SecondHandCupon;
-import com.apiproject.repositories.projection.SecondHandCuponAdminProjection;
+import com.apiproject.repositories.projection.CuponAdminProjection;
 import com.apiproject.repositories.projection.CuponUsageProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -37,7 +37,7 @@ public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon
             GROUP BY c.id, u.id
             ORDER BY c.id DESC
             """, nativeQuery = true)
-    List<SecondHandCuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+    List<CuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
 
     @Query(value = "SELECT * FROM secondhand_cupons WHERE LOWER(sh_cupon_code) = LOWER(:code) LIMIT 1", nativeQuery = true)
     Optional<SecondHandCupon> findByCodeIgnoreCase(@Param("code") String code);

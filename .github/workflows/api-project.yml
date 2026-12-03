@@ -101,6 +101,21 @@ jobs:
           cache-from: type=gha              # lee capas cacheadas en GitHub Actions
           cache-to: type=gha,mode=max       # guarda TODAS las capas (mas lento de subir, builds mas rapidos)
 
+      # Postgres 16 alpine + pgvector (busqueda semantica, V25). Se compila AQUI y no en la VM: compilar
+      # pgvector necesita compiladores y RAM que la VM de 1 GB no tiene. La VM solo la baja si en su .env
+      # pone DB_IMAGE=ghcr.io/<repo>-db:pg16-pgvector (ver docker-compose.yml). Con cache: si el
+      # Dockerfile no cambio, este paso tarda segundos.
+      - name: Build y push de la imagen de Postgres con pgvector
+        uses: docker/build-push-action@v6
+        with:
+          context: docker/postgres-pgvector
+          push: true
+          tags: |
+            ghcr.io/${{ env.REPO_NAME }}-db:pg16-pgvector
+            ghcr.io/${{ env.REPO_NAME }}-db:${{ github.sha }}
+          cache-from: type=gha,scope=postgres-pgvector   # cache aparte para no pisar la de la API
+          cache-to: type=gha,mode=max,scope=postgres-pgvector
+
   # -------------------------------------------------------------------
   # JOB 3: deploy en la VM. Entra por SSH y opera Docker ahi adentro.
   # La VM es IaaS (EC2), no un PaaS: nadie levanta la app sola.

@@ -1,8 +1,9 @@
 # Postgres 16 alpine + pgvector, para activar la busqueda semantica (V25) en la VM.
 # Alpine (musl) como la imagen actual postgres:16-alpine: el volumen de datos sirve tal cual, sin
 # cambios de collation (pasar a la imagen oficial pgvector/pgvector, que es Debian/glibc, obligaria a REINDEX).
-# Para activarla en docker-compose.yml: reemplazar "image: postgres:16-alpine" por
-# "build: ./docker/postgres-pgvector" y despues correr src/main/resources/db/manual/enable_pgvector.sql.
+# La construye y publica el CI (ghcr.io/manuel20051208/api-project-db:pg16-pgvector); la VM no compila nada.
+# Para activarla: DB_IMAGE en el .env de la VM (ver docker-compose.yml) y despues correr
+# src/main/resources/db/manual/enable_pgvector.sql.
 FROM postgres:16-alpine
 
 ARG PGVECTOR_VERSION=v0.8.0

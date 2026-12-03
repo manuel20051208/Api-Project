@@ -1,6 +1,10 @@
 services:
   db:
-    image: postgres:16-alpine
+    # Por defecto Postgres sin pgvector (busqueda de productos solo por texto). Para la busqueda semantica,
+    # en el .env de la VM: DB_IMAGE=ghcr.io/manuel20051208/api-project-db:pg16-pgvector (la construye el CI;
+    # misma base alpine, el volumen de datos sirve tal cual) y despues correr una vez
+    # src/main/resources/db/manual/enable_pgvector.sql. Volver atras = quitar DB_IMAGE.
+    image: ${DB_IMAGE:-postgres:16-alpine}
     container_name: apiproject-db
     environment:
       POSTGRES_DB: apiproject

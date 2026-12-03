@@ -3,10 +3,9 @@ package com.apiproject.DTOs.Admin;
 import java.math.BigDecimal;
 
 import com.apiproject.entities.admin.ServiceCupon;
-import com.apiproject.repositories.projection.CuponAdminProjection;
+import com.apiproject.repositories.projection.ServiceCuponAdminProjection;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 public record ServiceCuponResponseDTO(
         Long id,
@@ -15,17 +14,21 @@ public record ServiceCuponResponseDTO(
         BigDecimal discount,
         Integer quantity,
         boolean active,
-        Long ownerId
+        Long ownerId,
+        LocalDateTime startDate,
+        boolean appliesToAll
 ) {
-    public static ServiceCuponResponseDTO fromProjection(CuponAdminProjection projection) {
+    public static ServiceCuponResponseDTO fromProjection(ServiceCuponAdminProjection projection) {
         return new ServiceCuponResponseDTO(
                 projection.getId(),
                 projection.getCuponCode(),
                 projection.getCuponDateLimit(),
                 projection.getDiscount(),
                 projection.getQuantity(),
-                CuponResponseDTO.isUsable(projection.getCuponDateLimit(), projection.getQuantity()),
-                projection.getOwnerId()
+                isActive(projection.getStartDate(), projection.getCuponDateLimit(), projection.getQuantity()),
+                projection.getOwnerId(),
+                projection.getStartDate(),
+                projection.getAppliesToAll()
         );
     }
 
@@ -36,8 +39,15 @@ public record ServiceCuponResponseDTO(
                 cupon.getCuponDateLimit(),
                 cupon.getDiscount(),
                 cupon.getQuantity(),
-                CuponResponseDTO.isUsable(cupon.getCuponDateLimit(), cupon.getQuantity()),
-                ownerId
+                isActive(cupon.getStartDate(), cupon.getCuponDateLimit(), cupon.getQuantity()),
+                ownerId,
+                cupon.getStartDate(),
+                cupon.isAppliesToAll()
         );
+    }
+
+    private static boolean isActive(LocalDateTime startDate, LocalDateTime endDate, Integer quantity) {
+        return CuponResponseDTO.isUsable(endDate, quantity)
+                && (startDate == null || !startDate.isAfter(LocalDateTime.now()));
     }
 }

@@ -1,6 +1,7 @@
 package com.apiproject.controllers.admin;
 
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponSendRequestDTO;
@@ -29,6 +30,26 @@ import java.util.List;
 @RequestMapping("/api/services-cupons")
 public class ServiceCuponController {
     private final ServiceCuponService serviceCuponService;
+
+    @Operation(summary = "Crear un cupon basico publico para todos los servicios de la tienda (ADMIN)")
+    @PostMapping("/basic")
+    public ServiceCuponResponseDTO createBasic(
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return serviceCuponService.createBasic(request, authenticatedUser.id());
+    }
+
+    @Operation(summary = "Editar un cupon basico de servicios (codigo, fechas y %) sin volverlo avanzado (ADMIN)",
+            description = "409 si el cupon es avanzado (se edita con PUT /api/services-cupons/{id}) o si el codigo ya existe en la tienda.")
+    @PutMapping("/basic/{id}")
+    public ServiceCuponResponseDTO updateBasic(
+            @PathVariable Long id,
+            @RequestBody BasicCouponRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
+    ) {
+        return serviceCuponService.updateBasic(id, request, authenticatedUser.id());
+    }
 
     @Operation(summary = "Crear un cupon de servicios (ADMIN)")
     @PostMapping

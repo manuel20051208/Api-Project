@@ -10,6 +10,7 @@ public record SecondHandCuponRequestDTO(
         LocalDateTime cuponDateLimit,
         BigDecimal discount,
         Integer quantity,
-        List<Long> shProductIds
+        List<Long> shProductIds,
+        LocalDateTime startDate
 ) {
 }

@@ -112,7 +112,7 @@ class AdminOwnershipTest {
         cupon.setUserAdmin(owner());
         when(secondHandCuponRepository.lockById(4L)).thenReturn(Optional.of(cupon));
         SecondHandCuponRequestDTO request = new SecondHandCuponRequestDTO(
-                "MIOSH10", LocalDateTime.now().plusDays(3), BigDecimal.TEN, 5, List.of(1L));
+                "MIOSH10", LocalDateTime.now().plusDays(3), BigDecimal.TEN, 5, List.of(1L), null);
 
         assertForbidden(() -> secondHandCuponService.update(4L, request, OTHER_ADMIN_ID));
         assertForbidden(() -> secondHandCuponService.delete(4L, OTHER_ADMIN_ID));

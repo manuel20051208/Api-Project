@@ -4,6 +4,7 @@ import com.apiproject.events.AppEvents;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
@@ -85,9 +86,58 @@ public class SecondHandCuponService {
                 saved.getCuponDateLimit(),
                 saved.getDiscount(),
                 saved.getQuantity(),
-                true,
+                SecondHandCuponResponseDTO.isUsable(saved.getStartDate(), saved.getCuponDateLimit(), saved.getQuantity()),
                 adminId,
-                secondHandProductCuponRepository.findShProductIdsByCuponId(saved.getId()));
+                secondHandProductCuponRepository.findShProductIdsByCuponId(saved.getId()),
+                saved.getStartDate(), saved.isAppliesToAll());
+    }
+
+    @Transactional
+    public SecondHandCuponResponseDTO createBasic(BasicCouponRequestDTO request, Long adminId) {
+        validateBasicRequest(request);
+        String code = request.cuponCode().trim();
+        if (secondHandCuponRepository.existsByShCuponCodeIgnoreCase(code)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + code);
+        }
+        SecondHandCupon cupon = new SecondHandCupon();
+        applyBasicFields(cupon, request, code);
+        cupon.setQuantity(null);
+        cupon.setAppliesToAll(true);
+        cupon.setUserAdmin(userRepository.getReferenceById(adminId));
+        return toBasicResponse(secondHandCuponRepository.save(cupon), adminId);
+    }
+
+    /** Edita un cupon basico propio (codigo, fechas y %) sin volverlo avanzado; 409 si es avanzado. */
+    @Transactional
+    public SecondHandCuponResponseDTO updateBasic(Long id, BasicCouponRequestDTO request, Long adminId) {
+        validateBasicRequest(request);
+        String code = request.cuponCode().trim();
+        SecondHandCupon cupon = secondHandCuponRepository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Second hand cupon not found: " + id));
+        requireOwner(cupon, adminId);
+        if (!cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Este cupon es avanzado: editalo con PUT /api/sh-cupons/" + id);
+        }
+        if (secondHandCuponRepository.existsByShCuponCodeIgnoreCaseAndIdNot(code, id)) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con el codigo " + code);
+        }
+        applyBasicFields(cupon, request, code);
+        return toBasicResponse(cupon, adminId);
+    }
+
+    private static void applyBasicFields(SecondHandCupon cupon, BasicCouponRequestDTO request, String code) {
+        cupon.setShCuponCode(code);
+        cupon.setStartDate(request.startDate());
+        cupon.setCuponDateLimit(request.endDate());
+        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+    }
+
+    private static SecondHandCuponResponseDTO toBasicResponse(SecondHandCupon c, Long adminId) {
+        return new SecondHandCuponResponseDTO(c.getId(), c.getShCuponCode(),
+                c.getCuponDateLimit(), c.getDiscount(), null,
+                SecondHandCuponResponseDTO.isUsable(c.getStartDate(), c.getCuponDateLimit(), null),
+                adminId, List.of(), c.getStartDate(), true);
     }
 
     /** Lista los cupones SH del admin con sus productos aplicados. */
@@ -114,8 +164,12 @@ public class SecondHandCuponService {
 
         applyFields(cupon, request);
         if (request.shProductIds() != null) {
+            validateProductsOwned(request.shProductIds(), adminId);
             secondHandProductCuponRepository.deleteByCuponId(cupon.getId()); // limpia enlaces viejos
             replaceProducts(cupon, request.shProductIds());                  // y crea los nuevos
+            if (!request.shProductIds().isEmpty()) {
+                cupon.setAppliesToAll(false);
+            }
         }
 
         // active se recalcula según vigencia y usos (el cupón puede haber expirado)
@@ -125,9 +179,10 @@ public class SecondHandCuponService {
                 cupon.getCuponDateLimit(),
                 cupon.getDiscount(),
                 cupon.getQuantity(),
-                CuponResponseDTO.isUsable(cupon.getCuponDateLimit(), cupon.getQuantity()),
+                SecondHandCuponResponseDTO.isUsable(cupon.getStartDate(), cupon.getCuponDateLimit(), cupon.getQuantity()),
                 adminId,
-                secondHandProductCuponRepository.findShProductIdsByCuponId(cupon.getId()));
+                secondHandProductCuponRepository.findShProductIdsByCuponId(cupon.getId()),
+                cupon.getStartDate(), cupon.isAppliesToAll());
     }
 
     /** Borra el cupón SH junto con sus enlaces (previo chequeo de dueño). */
@@ -145,6 +200,11 @@ public class SecondHandCuponService {
     /** Valida antes de comprar si un cupón SH aplica a un producto SH concreto. */
     @Transactional(readOnly = true)
     public CuponValidationResponseDTO validateForShProduct(String code, Long shProductId) {
+        var existing = secondHandCuponRepository.findByCodeIgnoreCase(code);
+        if (existing.isPresent() && existing.get().getStartDate() != null
+                && existing.get().getStartDate().isAfter(LocalDateTime.now())) {
+            return CuponValidationResponseDTO.invalid("El cupon aun no esta vigente");
+        }
         return secondHandCuponRepository.findValidForShProduct(code, shProductId, LocalDateTime.now())
                 .map(usage -> new CuponValidationResponseDTO(
                         true,
@@ -171,18 +231,21 @@ public class SecondHandCuponService {
         if (cupon.getCuponDateLimit().isBefore(LocalDateTime.now())) {
             throw new ResponseStatusException(CONFLICT, "El cupon esta expirado");
         }
+        if (cupon.getStartDate() != null && cupon.getStartDate().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(CONFLICT, "El cupon aun no esta vigente");
+        }
         if (cupon.getQuantity() != null && cupon.getQuantity() <= 0) {
             throw new ResponseStatusException(CONFLICT, "El cupon agoto sus usos");
         }
 
         Long cuponOwnerId = cupon.getUserAdmin().getId();
-        Set<Long> linkedProducts = new LinkedHashSet<>(
+        Set<Long> linkedProducts = cupon.isAppliesToAll() ? Set.of() : new LinkedHashSet<>(
                 secondHandProductCuponRepository.findShProductIdsByCuponId(cupon.getId())); // productos SH vinculados
 
         // 2) Elegibles = del carrito, los del admin del cupón Y vinculados
         List<Long> elegibles = shCarritoProductIds.stream()
                 .filter(id -> cuponOwnerId.equals(shProductoOwnerFn.apply(id)))
-                .filter(linkedProducts::contains)
+                .filter(id -> cupon.isAppliesToAll() || linkedProducts.contains(id))
                 .toList();
 
         if (elegibles.isEmpty()) {
@@ -262,6 +325,7 @@ public class SecondHandCuponService {
         cupon.setCuponDateLimit(request.cuponDateLimit());
         cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
         cupon.setQuantity(request.quantity());
+        cupon.setStartDate(request.startDate());
     }
 
     /** Crea (y guarda) una fila secondhand_product_cupons_applied por cada producto SH, sin duplicados. */
@@ -290,6 +354,9 @@ public class SecondHandCuponService {
         if (request.cuponDateLimit() == null || request.cuponDateLimit().isBefore(LocalDateTime.now())) {
             throw new ResponseStatusException(BAD_REQUEST, "cuponDateLimit debe ser una fecha futura");
         }
+        if (request.startDate() != null && !request.startDate().isBefore(request.cuponDateLimit())) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate debe ser anterior a cuponDateLimit");
+        }
         if (request.discount() == null || request.discount().signum() <= 0 || request.discount().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw new ResponseStatusException(BAD_REQUEST, "discount debe estar entre 0 y 100 (porcentaje)");
         }
@@ -298,6 +365,25 @@ public class SecondHandCuponService {
         }
         if (request.shProductIds() == null || request.shProductIds().isEmpty()) {
             throw new ResponseStatusException(BAD_REQUEST, "Debe indicar al menos un producto para el cupon");
+        }
+    }
+
+    private void validateBasicRequest(BasicCouponRequestDTO request) {
+        if (request == null || request.cuponCode() == null || request.cuponCode().isBlank()) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode es obligatorio");
+        }
+        if (request.cuponCode().trim().length() > 15) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode no puede superar 15 caracteres");
+        }
+        if (request.startDate() == null || request.endDate() == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate y endDate son obligatorias");
+        }
+        if (!request.endDate().isAfter(LocalDateTime.now()) || !request.endDate().isAfter(request.startDate())) {
+            throw new ResponseStatusException(BAD_REQUEST, "endDate debe ser futura y posterior a startDate");
+        }
+        if (request.discount() == null || request.discount().signum() <= 0
+                || request.discount().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "discount debe ser mayor a cero y hasta 100");
         }
     }
 
@@ -354,6 +440,10 @@ public class SecondHandCuponService {
         SecondHandCupon cupon = secondHandCuponRepository.lockById(request.cuponId()) // LOCK contra duplicados
                 .orElseThrow(() -> new ResourceNotFoundException("Second hand cupon not found: " + request.cuponId()));
         requireOwner(cupon, adminId);
+        if (cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Un cupon basico es publico: para asignarlo a clientes conviertelo en avanzado eligiendo productos");
+        }
         // El limite por cliente no puede superar los usos definidos al crear el cupon
         CouponUsageLimitValidator.validate(cupon.getQuantity(), request.usageLimit());
 

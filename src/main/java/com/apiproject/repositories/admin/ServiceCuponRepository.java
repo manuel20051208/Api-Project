@@ -3,6 +3,7 @@ package com.apiproject.repositories.admin;
 import com.apiproject.entities.admin.ServiceCupon;
 import com.apiproject.repositories.projection.CuponAdminProjection;
 import com.apiproject.repositories.projection.CuponUsageProjection;
+import com.apiproject.repositories.projection.ServiceCuponAdminProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -24,6 +25,8 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
                    c.cupon_date_limit,
                    c.discount,
                    c.quantity,
+                   c.start_date,
+                   c.applies_to_all,
                    u.id AS owner_id,
                    '' AS applied_products,
                    '' AS applied_product_ids
@@ -32,7 +35,16 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
             WHERE c.user_id = :adminId
             ORDER BY c.id DESC
             """, nativeQuery = true)
-    List<CuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+    List<ServiceCuponAdminProjection> findAllByOwner(@Param("adminId") Long adminId);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code))", nativeQuery = true)
+    boolean existsCodeForOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) AND id <> :excludeId)", nativeQuery = true)
+    boolean existsCodeForOwnerExceptId(@Param("code") String code, @Param("ownerId") Long ownerId, @Param("excludeId") Long excludeId);
+
+    @Query(value = "SELECT * FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) LIMIT 1", nativeQuery = true)
+    Optional<ServiceCupon> findByCodeAndOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
 
     // LOCK para operaciones de escritura no concurrentes
     @Query(value = "SELECT * FROM services_cupon WHERE id = :id FOR UPDATE", nativeQuery = true)
@@ -46,6 +58,7 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
             WHERE LOWER(c.service_cupon_code) = LOWER(:code)
               AND u.id = :ownerId
               AND c.cupon_date_limit >= :now
+              AND (c.start_date IS NULL OR c.start_date <= :now)
               AND (c.quantity IS NULL OR c.quantity > 0)
             LIMIT 1
             """, nativeQuery = true)

@@ -4,6 +4,7 @@ import com.apiproject.events.AppEvents;
 import org.springframework.context.ApplicationEventPublisher;
 
 import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
+import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponSendRequestDTO;
@@ -59,10 +60,67 @@ public class ServiceCuponService {
     @Transactional
     public ServiceCuponResponseDTO create(ServiceCuponRequestDTO request, Long adminId) {
         validateRequest(request);
+        requireUniqueCode(request.serviceCuponCode(), adminId, null);
         ServiceCupon cupon = new ServiceCupon();
         applyFields(cupon, request);
         cupon.setUserAdmin(userRepository.getReferenceById(adminId)); // dueño = admin autenticado
         return ServiceCuponResponseDTO.fromEntity(serviceCuponRepository.save(cupon), adminId);
+    }
+
+    @Transactional
+    public ServiceCuponResponseDTO createBasic(BasicCouponRequestDTO request, Long adminId) {
+        String code = validateBasicRequest(request);
+        requireUniqueCode(code, adminId, null);
+        ServiceCupon cupon = new ServiceCupon();
+        applyBasicFields(cupon, request, code);
+        cupon.setQuantity(null);
+        cupon.setAppliesToAll(true);
+        cupon.setUserAdmin(userRepository.getReferenceById(adminId));
+        return ServiceCuponResponseDTO.fromEntity(serviceCuponRepository.save(cupon), adminId);
+    }
+
+    /** Edita un cupon basico propio (codigo, fechas y %) sin volverlo avanzado; 409 si es avanzado. */
+    @Transactional
+    public ServiceCuponResponseDTO updateBasic(Long id, BasicCouponRequestDTO request, Long adminId) {
+        String code = validateBasicRequest(request);
+        ServiceCupon cupon = serviceCuponRepository.lockById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Service cupon not found: " + id));
+        requireOwner(cupon, adminId);
+        if (!cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Este cupon es avanzado: editalo con PUT /api/services-cupons/" + id);
+        }
+        requireUniqueCode(code, adminId, id);
+        applyBasicFields(cupon, request, code);
+        return ServiceCuponResponseDTO.fromEntity(cupon, adminId);
+    }
+
+    private static String validateBasicRequest(BasicCouponRequestDTO request) {
+        if (request == null || request.cuponCode() == null || request.cuponCode().isBlank()) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode es obligatorio");
+        }
+        String code = request.cuponCode().trim();
+        if (code.length() > 15) {
+            throw new ResponseStatusException(BAD_REQUEST, "cuponCode no puede superar 15 caracteres");
+        }
+        if (request.startDate() == null || request.endDate() == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate y endDate son obligatorias");
+        }
+        if (!request.endDate().isAfter(LocalDateTime.now()) || !request.endDate().isAfter(request.startDate())) {
+            throw new ResponseStatusException(BAD_REQUEST, "endDate debe ser futura y posterior a startDate");
+        }
+        if (request.discount() == null || request.discount().signum() <= 0
+                || request.discount().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new ResponseStatusException(BAD_REQUEST, "discount debe ser mayor a cero y hasta 100");
+        }
+        return code;
+    }
+
+    private static void applyBasicFields(ServiceCupon cupon, BasicCouponRequestDTO request, String code) {
+        cupon.setServiceCuponCode(code);
+        cupon.setStartDate(request.startDate());
+        cupon.setCuponDateLimit(request.endDate());
+        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
     }
 
     /** Lista los cupones de servicio del admin. */
@@ -81,7 +139,9 @@ public class ServiceCuponService {
         ServiceCupon cupon = serviceCuponRepository.lockById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service cupon not found: " + id));
         requireOwner(cupon, adminId); // solo el dueño lo edita
+        requireUniqueCode(request.serviceCuponCode(), adminId, id);
         applyFields(cupon, request);
+        cupon.setAppliesToAll(false); // editar por el avanzado lo vuelve avanzado (asignable)
 
         return ServiceCuponResponseDTO.fromEntity(cupon, adminId);
     }
@@ -98,6 +158,11 @@ public class ServiceCuponService {
     /** Valida un cupon de servicio contra los servicios de un admin (para el front antes de contratar). */
     @Transactional(readOnly = true)
     public CuponValidationResponseDTO validateForOwner(String code, Long ownerId) {
+        var candidate = serviceCuponRepository.findByCodeAndOwner(code, ownerId);
+        if (candidate.isPresent() && candidate.get().getStartDate() != null
+                && candidate.get().getStartDate().isAfter(LocalDateTime.now())) {
+            return CuponValidationResponseDTO.invalid("El cupon aun no esta vigente");
+        }
         return serviceCuponRepository.findValidForOwner(code, ownerId, LocalDateTime.now())
                 .map(usage -> new CuponValidationResponseDTO(
                         true,
@@ -116,6 +181,7 @@ public class ServiceCuponService {
         cupon.setCuponDateLimit(request.cuponDateLimit());
         cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
         cupon.setQuantity(request.quantity());
+        cupon.setStartDate(request.startDate());
     }
 
     /** Valida los campos del request: código no vacío (<=15), fecha futura, descuento 1-100, usos > 0. */
@@ -137,6 +203,25 @@ public class ServiceCuponService {
         }
         if (request.quantity() != null && request.quantity() <= 0) {
             throw new ResponseStatusException(BAD_REQUEST, "quantity debe ser mayor a cero");
+        }
+        if (request.startDate() != null && !request.startDate().isBefore(request.cuponDateLimit())) {
+            throw new ResponseStatusException(BAD_REQUEST, "startDate debe ser anterior a cuponDateLimit");
+        }
+    }
+
+    private void requireUniqueCode(String code, Long adminId, Long excludeId) {
+        boolean exists = excludeId == null
+                ? serviceCuponRepository.existsCodeForOwner(code.trim(), adminId)
+                : serviceCuponRepository.existsCodeForOwnerExceptId(code.trim(), adminId, excludeId);
+        if (exists) {
+            throw new ResponseStatusException(CONFLICT, "Ya existe un cupon con ese codigo en esta tienda");
+        }
+    }
+
+    private void requireAdvanced(ServiceCupon cupon) {
+        if (cupon.isAppliesToAll()) {
+            throw new ResponseStatusException(CONFLICT,
+                    "Un cupon basico es publico: para asignarlo a clientes conviertelo en avanzado editandolo con PUT /api/services-cupons/" + cupon.getId());
         }
     }
 
@@ -166,6 +251,7 @@ public class ServiceCuponService {
         ServiceCupon cupon = serviceCuponRepository.lockById(request.cuponId()) // LOCK contra duplicados
                 .orElseThrow(() -> new ResourceNotFoundException("Service cupon not found: " + request.cuponId()));
         requireOwner(cupon, adminId);
+        requireAdvanced(cupon);
         // El limite por cliente no puede superar los usos definidos al crear el cupon
         CouponUsageLimitValidator.validate(cupon.getQuantity(), request.usageLimit());
 
@@ -251,6 +337,7 @@ public class ServiceCuponService {
         ServiceCupon cupon = serviceCuponRepository.lockById(requestDTO.cuponId())
                 .orElseThrow(() -> new ResourceNotFoundException("Service cupon not found: " + requestDTO.cuponId()));
         requireOwner(cupon, adminId);
+        requireAdvanced(cupon);
         // El limite por cliente no puede superar los usos definidos al crear el cupon
         CouponUsageLimitValidator.validate(cupon.getQuantity(), requestDTO.usageLimit());
 

@@ -40,10 +40,7 @@ public class NearbyProductSearchService {
     @Transactional(readOnly = true)
     public List<NearbyProductStoreDTO> search(String q, Double lat, Double lng, Double radiusKm,
                                                Integer limit, Integer productsPerStore) {
-        String query = q == null ? "" : q.trim();
-        if (query.length() < 2 || query.length() > 200) {
-            throw new ResponseStatusException(BAD_REQUEST, "q debe tener entre 2 y 200 caracteres");
-        }
+        String query = ProductSearchService.normalizeQuery(q); // mismas reglas que /api/search/products
         StoreLocatorService.validateCoordinates(lat, lng);
         int storeLimit = limit == null ? DEFAULT_LIMIT : limit;
         if (storeLimit < 1 || storeLimit > MAX_LIMIT) {

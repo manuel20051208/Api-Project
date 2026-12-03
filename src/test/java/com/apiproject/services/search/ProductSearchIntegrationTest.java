@@ -208,4 +208,30 @@ class ProductSearchIntegrationTest {
         assertEquals(vectorStoreStatus.refresh() ? "HYBRID" : "TEXT", res.mode());
         assertTrue(res.results().stream().anyMatch(h -> h.productId() == licuadoraId));
     }
+
+    @Test
+    void cercaDeMi_tiendaConLoQueBusco_conTelefonoYProductos() throws Exception {
+        // Barranquilla: la tienda a ~1 km, la otra a ~3 km; las dos venden "zapatillas"
+        jdbc.update("UPDATE users SET latitude = 10.9878, longitude = -74.7889, store_address = 'Calle 1', phone = 3001112233 WHERE id = ?", adminId);
+        jdbc.update("UPDATE users SET latitude = 11.0100, longitude = -74.8000, phone = NULL WHERE id = ?", otherAdminId);
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
+
+        String body = mvc.perform(get("/api/search/nearby").param("q", "zapatillas")
+                        .param("lat", "10.9800").param("lng", "-74.7889").param("radiusKm", "10"))
+                .andReturn().getResponse().getContentAsString();
+        tools.jackson.databind.JsonNode stores = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body);
+
+        assertTrue(stores.isArray() && stores.size() >= 2, body);
+        tools.jackson.databind.JsonNode first = stores.get(0);
+        assertEquals(adminId, first.get("adminId").asLong(), "la mas cercana con coincidencias gana");
+        assertEquals("3001112233", first.get("phone").asString());
+        assertTrue(first.get("matchedProducts").size() >= 1);
+        assertEquals(zapatillasId, first.get("matchedProducts").get(0).get("productId").asLong());
+        assertTrue(first.get("distanceKm").asDouble() < stores.get(1).get("distanceKm").asDouble());
+
+        assertEquals(400, mvc.perform(get("/api/search/nearby").param("q", "z").param("lat", "10.98").param("lng", "-74.78"))
+                .andReturn().getResponse().getStatus());
+        assertEquals("[]", mvc.perform(get("/api/search/nearby").param("q", "algo que nadie vende xyz")
+                .param("lat", "10.98").param("lng", "-74.78")).andReturn().getResponse().getContentAsString());
+    }
 }

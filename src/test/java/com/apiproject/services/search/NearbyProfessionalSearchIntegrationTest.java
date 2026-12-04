@@ -38,8 +38,8 @@ class NearbyProfessionalSearchIntegrationTest {
         nearId = profile("electric", "Electrico", "ELECTRICIDAD", -45, -130, true, 10);
         farId = profile("air", "Tecnico en aire acondicionado", "REFRIGERACION", -45.03, -130, false, 2);
         otherId = profile("plumber", "Plomero", "PLOMERIA", -45.5, -130, false, 20);
-        jdbc.update("INSERT INTO professional_services (profile_id, title, description) VALUES (?, 'Arreglar aire', 'Instalacion y reparacion de aires')", nearId);
-        jdbc.update("INSERT INTO professional_services (profile_id, title) VALUES (?, 'Mantenimiento de aire')", farId);
+        service(nearId, "Arreglar aire", "Instalacion y reparacion de aires");
+        service(farId, "Mantenimiento de aire", null);
         long client = client("customer");
         long hire = jdbc.queryForObject("INSERT INTO service_hires (profile_id, client_id, description, status) "
                 + "VALUES (?, ?, 'aire', 'COMPLETED') RETURNING id", Long.class, farId, client);
@@ -53,14 +53,26 @@ class NearbyProfessionalSearchIntegrationTest {
                 name, name + "-prof-search@test.local", name + "-prof-search");
     }
 
+    /** V29: el profesional es un ADMIN con SERVICIOS; la ubicacion es la de su cuenta. */
     private long profile(String owner, String headline, String category, double lat, double lng,
                          boolean available, double serviceRadius) {
-        long clientId = client(owner);
+        long adminId = jdbc.queryForObject("""
+                INSERT INTO users (full_name, email, password, business_name, latitude, longitude, store_enabled, services_enabled)
+                VALUES (?, ?, 'x', ?, ?, ?, FALSE, TRUE) RETURNING id
+                """, Long.class, owner, owner + "-prof-search@test.local", owner, lat, lng);
         return jdbc.queryForObject("""
-                INSERT INTO professional_profiles (client_id, display_name, headline, category, skills,
-                    latitude, longitude, available, service_radius_km)
-                VALUES (?, ?, ?, ?, 'aire, reparacion', ?, ?, ?, ?) RETURNING id
-                """, Long.class, clientId, owner, headline, category, lat, lng, available, serviceRadius);
+                INSERT INTO professional_profiles (admin_id, display_name, headline, category, skills,
+                    available, service_radius_km)
+                VALUES (?, ?, ?, ?, 'aire, reparacion', ?, ?) RETURNING id
+                """, Long.class, adminId, owner, headline, category, available, serviceRadius);
+    }
+
+    /** Un servicio del catalogo del admin dueno del perfil (services_offered). */
+    private void service(long profileId, String title, String description) {
+        jdbc.update("""
+                INSERT INTO services_offered (user_id, name_of_service, value_of_service, description_of_service)
+                SELECT admin_id, ?, 50000, ? FROM professional_profiles WHERE id = ?
+                """, title, description, profileId);
     }
 
     @Test
@@ -108,7 +120,7 @@ class NearbyProfessionalSearchIntegrationTest {
     @Test
     void confianzaVerificadaDesempataProfesionalesIgualmenteCercanos() {
         long trusted = profile("trusted", "Electrico", "ELECTRICIDAD", -45, -130, true, 10);
-        jdbc.update("INSERT INTO professional_services (profile_id, title) VALUES (?, 'Arreglar aire')", trusted);
+        service(trusted, "Arreglar aire", null);
         long customer = client("many-hires");
         jdbc.update("""
                 WITH hires AS (

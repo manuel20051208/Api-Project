@@ -63,6 +63,13 @@ public class UserAdmin {
     @Column(name = "store_address")
     private String storeAddress;
 
+    /** Modulos del negocio (V29): TIENDA y/o SERVICIOS; la BD exige al menos uno. */
+    @Column(name = "store_enabled", nullable = false)
+    private boolean storeEnabled = true;
+
+    @Column(name = "services_enabled", nullable = false)
+    private boolean servicesEnabled = false;
+
     @OneToMany(mappedBy = "userAdmin", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Product> products = new ArrayList<>();
 

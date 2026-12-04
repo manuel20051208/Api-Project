@@ -100,8 +100,8 @@ public class AppEventNotificationListener {
             String client = name(event.clientName(), "Un cliente");
             String note = StringUtils.hasText(event.note()) ? ". Nota: " + event.note().trim() : "";
             switch (event.change()) {
-                case AppEvents.HireChanged.CREATED -> notifyClient(event.professionalClientId(),
-                        ClientNotificationService.CONTRATACION_NUEVA,
+                case AppEvents.HireChanged.CREATED -> notifyProfessional(event.professionalAdminId(),
+                        NotificationService.CONTRATACION_NUEVA,
                         "%s quiere contratarte para %s".formatted(client, job)
                                 + (event.scheduledFor() == null ? "" : " el " + event.scheduledFor().format(HIRE_DATE)));
                 case AppEvents.HireChanged.ACCEPTED -> notifyClient(event.clientId(),
@@ -117,12 +117,12 @@ public class AppEventNotificationListener {
                         "%s marco %s como completado. Cuentanos como te fue con una resena".formatted(pro, job));
                 case AppEvents.HireChanged.CANCELLED -> {
                     boolean byClient = "CLIENT".equals(event.cancelledBy());
-                    notifyClient(byClient ? event.professionalClientId() : event.clientId(),
-                            ClientNotificationService.CONTRATACION_CANCELADA,
-                            "%s cancelo %s".formatted(byClient ? client : pro, job) + note);
+                    String message = "%s cancelo %s".formatted(byClient ? client : pro, job) + note;
+                    if (byClient) notifyProfessional(event.professionalAdminId(), NotificationService.CONTRATACION_CANCELADA, message);
+                    else notifyClient(event.clientId(), ClientNotificationService.CONTRATACION_CANCELADA, message);
                 }
-                case AppEvents.HireChanged.REVIEWED -> notifyClient(event.professionalClientId(),
-                        ClientNotificationService.RESENA_RECIBIDA,
+                case AppEvents.HireChanged.REVIEWED -> notifyProfessional(event.professionalAdminId(),
+                        NotificationService.RESENA_RECIBIDA,
                         "%s te dejo una resena de %d estrella(s) por %s".formatted(client,
                                 event.rating() == null ? 0 : event.rating(), job));
                 default -> log.warn("Cambio de contratacion desconocido: {}", event.change());
@@ -138,6 +138,13 @@ public class AppEventNotificationListener {
     private void notifyClient(Long clientId, String type, String message) {
         if (clientId != null) {
             clientNotificationService.notify(clientId, type, message);
+        }
+    }
+
+    /** V29: el profesional es la cuenta ADMIN del negocio; sus avisos van a /api/notification. */
+    private void notifyProfessional(Long adminId, String type, String message) {
+        if (adminId != null) {
+            notificationService.notifyAdmin(adminId, type, message);
         }
     }
 

@@ -15,7 +15,10 @@ public record UserResponseDTO(
         // ubicacion de la tienda (V17); null si no la configuro
         BigDecimal latitude,
         BigDecimal longitude,
-        String address) {
+        String address,
+        // modulos del negocio (V29)
+        boolean storeEnabled,
+        boolean servicesEnabled) {
 
     public static UserResponseDTO fromEntity(UserAdmin userAdmin) {
         return new UserResponseDTO(
@@ -28,6 +31,8 @@ public record UserResponseDTO(
                 userAdmin.getColorTypes(),
                 userAdmin.getLatitude(),
                 userAdmin.getLongitude(),
-                userAdmin.getStoreAddress());
+                userAdmin.getStoreAddress(),
+                userAdmin.isStoreEnabled(),
+                userAdmin.isServicesEnabled());
     }
 }

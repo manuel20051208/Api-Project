@@ -22,7 +22,7 @@ public class Notification {
     private Long adminId;
 
     /** VENTA_NUEVA | STOCK_BAJO | CLIENTE_NUEVO (los nombres que espera el front). */
-    @Column(nullable = false, length = 20)
+    @Column(nullable = false, length = 30)
     private String type;
 
     @Column(nullable = false, length = 500)

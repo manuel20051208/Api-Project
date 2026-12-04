@@ -7,7 +7,8 @@ import java.util.List;
 /** Ficha del profesional (publica en GET /api/professionals/{id}; propia en GET /api/professionals/me). */
 public record ProfessionalProfileDTO(
         Long id,
-        Long clientId,
+        /** Cuenta ADMIN del negocio. photo, phone, address y la ubicacion son los de esa cuenta (V29). */
+        Long adminId,
         String displayName,
         String headline,
         String bio,

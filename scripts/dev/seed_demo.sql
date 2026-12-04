@@ -8,7 +8,7 @@
 -- Logins (contrasena demo1234, correos ya verificados):
 --   tiendas: deportes@demo.local, cocina@demo.local, ferreteria@demo.local, tecno@demo.local, moda@demo.local
 --   cliente: cliente@demo.local
---   profesionales (tambien son clientes): plomero@, electricista@, profe-mate@, ingles@, cuidadora@,
+--   negocios de SERVICIOS (cuentas ADMIN, V29): plomero@, electricista@, profe-mate@, ingles@, cuidadora@,
 --     paseador@, pintor@, fotografa@, entrenador@, tecnico-pc@ (todos @demo.local)
 -- Imagenes: picsum.photos (foto aleatoria pero fija por "seed"; no corresponde al producto).
 -- =====================================================================
@@ -33,6 +33,8 @@ BEGIN
            OR (e.product_type = 'SECOND_HAND' AND NOT EXISTS (SELECT 1 FROM secondhand_product s WHERE s.id = e.product_id));
     END IF;
 END $$;
+DELETE FROM service_hires WHERE profile_id IN (SELECT p.id FROM professional_profiles p JOIN users u ON u.id = p.admin_id WHERE u.email LIKE '%@demo.local');
+DELETE FROM services_offered WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@demo.local');
 DELETE FROM users WHERE email LIKE '%@demo.local';
 DELETE FROM clients WHERE email LIKE '%@demo.local';
 
@@ -122,7 +124,8 @@ SELECT 'demo-sh-' || ins.id || '.jpg',
        0, ins.id, ins.id_users
 FROM ins JOIN demo_sh s ON s.name = ins.name;
 
--- ---------- profesionales (cliente con perfil profesional) + servicios + resenas verificadas ----------
+-- ---------- negocios de SERVICIOS (V29: cuenta ADMIN con perfil profesional) + servicios + resenas ----------
+-- La cuenta pone foto, telefono, direccion y ubicacion; el perfil solo lo del oficio.
 -- (cuenta, nombre, titular, bio, categoria, habilidades, anios, tarifa/hora, lat, lng, radio km, disponible)
 CREATE TEMP TABLE demo_pros (email TEXT, name TEXT, headline TEXT, bio TEXT, category TEXT, skills TEXT,
                              years SMALLINT, rate NUMERIC, lat NUMERIC, lng NUMERIC, radius NUMERIC, available BOOLEAN);
@@ -158,21 +161,21 @@ INSERT INTO demo_pros VALUES
   'Formateo, quito virus, cambio pantallas y baterias, instalo programas y recupero archivos. Servicio a domicilio.',
   'Tecnologia', 'reparacion de computadores, celulares, formateo, redes wifi', 7, 40000, 10.979000, -74.787000, 15, TRUE);
 
-INSERT INTO clients (full_name, email, password, phone, address, email_verified)
+INSERT INTO users (full_name, email, password, phone, business_name, profile_photo_url, latitude, longitude,
+                   store_address, email_verified, store_enabled, services_enabled)
 SELECT name, email, crypt('demo1234', gen_salt('bf', 10)), 3005550000 + row_number() OVER (ORDER BY email),
-       'Barranquilla', TRUE
+       name, 'https://picsum.photos/seed/' || split_part(email, '@', 1) || '/400/400', lat, lng,
+       'Barranquilla', TRUE, FALSE, TRUE
 FROM demo_pros;
 
-INSERT INTO professional_profiles (client_id, display_name, headline, bio, category, skills, years_experience,
-                                   hourly_rate, photo, phone, address, latitude, longitude, service_radius_km, available)
-SELECT c.id, p.name, p.headline, p.bio, UPPER(p.category), p.skills, p.years, p.rate,
-       'https://picsum.photos/seed/' || split_part(p.email, '@', 1) || '/400/400',
-       c.phone::TEXT, 'Barranquilla', p.lat, p.lng, p.radius, p.available
-FROM demo_pros p JOIN clients c ON c.email = p.email;
+INSERT INTO professional_profiles (admin_id, display_name, headline, bio, category, skills, years_experience,
+                                   hourly_rate, service_radius_km, available)
+SELECT u.id, p.name, p.headline, p.bio, UPPER(p.category), p.skills, p.years, p.rate, p.radius, p.available
+FROM demo_pros p JOIN users u ON u.email = p.email;
 
--- (cuenta, titulo, descripcion, precio desde, unidad)
-INSERT INTO professional_services (profile_id, title, description, price_from, price_unit)
-SELECT pp.id, s.title, s.description, s.price, s.unit
+-- (cuenta, titulo, descripcion, precio desde, unidad): el mismo catalogo de /api/services
+INSERT INTO services_offered (user_id, name_of_service, description_of_service, value_of_service, price_unit)
+SELECT u.id, s.title, s.description, s.price, s.unit
 FROM (VALUES
  ('plomero@demo.local', 'Destape de canerias', 'Lavaplatos, sanitarios y desagues', 60000, 'JOB'),
  ('plomero@demo.local', 'Arreglo de fugas', 'Llaves, tuberias y tanques', 50000, 'VISIT'),
@@ -189,8 +192,7 @@ FROM (VALUES
  ('tecnico-pc@demo.local', 'Formateo e instalacion', 'Windows, drivers y programas basicos', 80000, 'JOB'),
  ('tecnico-pc@demo.local', 'Cambio de pantalla de celular', 'Repuesto aparte', 50000, 'JOB')
 ) AS s(email, title, description, price, unit)
-JOIN clients c ON c.email = s.email
-JOIN professional_profiles pp ON pp.client_id = c.id;
+JOIN users u ON u.email = s.email;
 
 -- contrataciones COMPLETADAS de cliente@demo.local con su resena (asi salen las estadisticas de confianza)
 CREATE TEMP TABLE demo_reviews (email TEXT, rating SMALLINT, comment TEXT, days_ago INT);
@@ -205,15 +207,16 @@ INSERT INTO demo_reviews VALUES
  ('tecnico-pc@demo.local', 4, 'Me recupero los archivos del portatil.', 3);
 
 WITH hires AS (
-    INSERT INTO service_hires (profile_id, client_id, description, address, agreed_price, status,
-                               created_at, responded_at, completed_at)
-    SELECT pp.id, cli.id, 'Servicio de prueba #' || r.days_ago, 'Calle 84 #50-10, Barranquilla',
+    INSERT INTO service_hires (profile_id, client_id, professional_service_id, description, address, agreed_price,
+                               status, created_at, responded_at, completed_at)
+    SELECT pp.id, cli.id, (SELECT min(so.id) FROM services_offered so WHERE so.user_id = pp.admin_id),
+           'Servicio de prueba #' || r.days_ago, 'Calle 84 #50-10, Barranquilla',
            COALESCE(pp.hourly_rate, 50000), 'COMPLETED',
            now() - make_interval(days => r.days_ago + 2), now() - make_interval(days => r.days_ago + 1),
            now() - make_interval(days => r.days_ago)
     FROM demo_reviews r
-    JOIN clients pc ON pc.email = r.email
-    JOIN professional_profiles pp ON pp.client_id = pc.id
+    JOIN users pc ON pc.email = r.email
+    JOIN professional_profiles pp ON pp.admin_id = pc.id
     CROSS JOIN (SELECT id FROM clients WHERE email = 'cliente@demo.local') cli
     RETURNING id, profile_id, client_id, completed_at
 )
@@ -221,7 +224,7 @@ INSERT INTO service_hire_reviews (hire_id, profile_id, client_id, rating, commen
 SELECT h.id, h.profile_id, h.client_id, r.rating, r.comment, h.completed_at + interval '1 hour'
 FROM hires h
 JOIN professional_profiles pp ON pp.id = h.profile_id
-JOIN clients pc ON pc.id = pp.client_id
+JOIN users pc ON pc.id = pp.admin_id
 JOIN demo_reviews r ON r.email = pc.email AND h.completed_at::date = (now() - make_interval(days => r.days_ago))::date;
 
 COMMIT;
@@ -229,11 +232,11 @@ COMMIT;
 SELECT u.business_name AS tienda,
        (SELECT COUNT(*) FROM products p WHERE p.id_users = u.id) AS nuevos,
        (SELECT COUNT(*) FROM secondhand_product s WHERE s.id_users = u.id) AS segunda_mano
-FROM users u WHERE u.email LIKE '%@demo.local' ORDER BY u.id;
+FROM users u WHERE u.email LIKE '%@demo.local' AND u.store_enabled ORDER BY u.id;
 
 SELECT pp.display_name AS profesional, pp.category AS categoria, pp.available AS disponible,
-       (SELECT COUNT(*) FROM professional_services ps WHERE ps.profile_id = pp.id) AS servicios,
+       (SELECT COUNT(*) FROM services_offered so WHERE so.user_id = pp.admin_id AND so.active) AS servicios,
        (SELECT ROUND(AVG(r.rating), 1) FROM service_hire_reviews r WHERE r.profile_id = pp.id) AS rating,
        (SELECT COUNT(*) FROM service_hire_reviews r WHERE r.profile_id = pp.id) AS resenas
-FROM professional_profiles pp JOIN clients c ON c.id = pp.client_id
-WHERE c.email LIKE '%@demo.local' ORDER BY pp.id;
+FROM professional_profiles pp JOIN users u ON u.id = pp.admin_id
+WHERE u.email LIKE '%@demo.local' ORDER BY pp.id;

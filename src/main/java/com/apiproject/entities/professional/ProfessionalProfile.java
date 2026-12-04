@@ -24,10 +24,12 @@ public class ProfessionalProfile {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "client_id", nullable = false, updatable = false)
-    private Long clientId;
+    /** Cuenta ADMIN del negocio (V29): foto, telefono, direccion y ubicacion se leen de users. */
+    @Column(name = "admin_id", nullable = false, updatable = false)
+    private Long adminId;
 
-    @Column(name = "display_name", nullable = false, length = 80)
+    /** null = nombre del negocio. */
+    @Column(name = "display_name", length = 80)
     private String displayName;
 
     /** Frase corta: "Tecnico en aires acondicionados y refrigeracion". */
@@ -50,21 +52,6 @@ public class ProfessionalProfile {
 
     @Column(name = "hourly_rate", precision = 12, scale = 2)
     private BigDecimal hourlyRate;
-
-    @Column(length = 500)
-    private String photo;
-
-    @Column(length = 20)
-    private String phone;
-
-    @Column(length = 255)
-    private String address;
-
-    @Column(nullable = false, precision = 9, scale = 6)
-    private BigDecimal latitude;
-
-    @Column(nullable = false, precision = 9, scale = 6)
-    private BigDecimal longitude;
 
     /** Hasta donde se desplaza a trabajar. */
     @Column(name = "service_radius_km", nullable = false, precision = 5, scale = 1)

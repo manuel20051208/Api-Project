@@ -111,7 +111,7 @@ public class EventMailListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onHireChanged(AppEvents.HireChanged event) {
         String job = StringUtils.hasText(event.serviceTitle()) ? event.serviceTitle() : "Trabajo #" + event.hireId();
-        if (AppEvents.HireChanged.CREATED.equals(event.change()) && event.professionalClientId() != null) {
+        if (AppEvents.HireChanged.CREATED.equals(event.change()) && event.professionalAdminId() != null) {
             String client = StringUtils.hasText(event.clientName()) ? event.clientName().trim() : "Un cliente";
             List<MailTemplates.Row> rows = new ArrayList<>();
             rows.add(new MailTemplates.Row("Servicio", job));
@@ -120,7 +120,7 @@ public class EventMailListener {
                 rows.add(new MailTemplates.Row("Fecha propuesta", event.scheduledFor().format(DATE_TIME)));
             }
             rows.add(new MailTemplates.Row("Detalle", shorten(event.description())));
-            clientRepository.findById(event.professionalClientId()).ifPresent(pro -> safeSend(pro,
+            userRepository.findById(event.professionalAdminId()).ifPresent(pro -> safeSendAdmin(pro,
                     "Tienes una nueva solicitud de trabajo", () -> new MailTemplates.Content(
                             client + " quiere contratarte.",
                             "Nueva solicitud de trabajo",
@@ -128,7 +128,7 @@ public class EventMailListener {
                             List.of(client + " quiere contratarte. Aceptala o rechazala desde la app."),
                             rows,
                             "Ver solicitudes",
-                            portalUrl(),
+                            brand.siteUrl(),
                             "Responder rapido mejora tu puntaje de confianza.")));
         } else if (AppEvents.HireChanged.ACCEPTED.equals(event.change()) && event.clientId() != null) {
             String pro = StringUtils.hasText(event.professionalName()) ? event.professionalName().trim() : "El profesional";
@@ -182,6 +182,17 @@ public class EventMailListener {
             mailer.send(client.getEmail(), subject, content.get());
         } catch (RuntimeException ex) {
             log.error("No se pudo enviar '{}' al cliente {}", subject, client.getId(), ex);
+        }
+    }
+
+    private void safeSendAdmin(com.apiproject.entities.admin.UserAdmin admin, String subject, ContentSupplier content) {
+        if (!StringUtils.hasText(admin.getEmail()) || !admin.isEmailVerified()) {
+            return; // solo a correos verificados
+        }
+        try {
+            mailer.send(admin.getEmail(), subject, content.get());
+        } catch (RuntimeException ex) {
+            log.error("No se pudo enviar '{}' al admin {}", subject, admin.getId(), ex);
         }
     }
 

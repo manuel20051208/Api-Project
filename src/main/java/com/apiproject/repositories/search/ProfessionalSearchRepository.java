@@ -28,20 +28,25 @@ public class ProfessionalSearchRepository {
     public record IndexSource(Long id, boolean active, String displayName, String headline,
                               String category, String skills, String bio, String offerings) {}
 
-    /** La caja usa el indice de V27; Haversine recorta el circulo real. */
+    /**
+     * V29: el profesional es un ADMIN con el modulo SERVICIOS; foto, telefono, direccion y ubicacion son los de su
+     * cuenta (users). La caja usa idx_users_location; Haversine recorta el circulo real.
+     */
     public List<Candidate> nearby(double lat, double lng, double radius, double minLat, double maxLat,
                                   double minLng, double maxLng, String category, boolean availableOnly) {
         return jdbc.query("""
                 SELECT * FROM (
-                    SELECT p.id, p.display_name, p.headline, p.category, p.photo, p.phone, p.address,
-                           p.latitude, p.longitude, p.service_radius_km, p.available, p.hourly_rate,
+                    SELECT p.id, COALESCE(p.display_name, u.business_name, u.full_name) AS display_name,
+                           p.headline, p.category, u.profile_photo_url AS photo, u.phone::text AS phone,
+                           u.store_address AS address, u.latitude, u.longitude, p.service_radius_km, p.available, p.hourly_rate,
                            6371.0 * 2 * ASIN(LEAST(1.0, SQRT(
-                             POWER(SIN(RADIANS(p.latitude::float8 - ?) / 2), 2)
-                             + COS(RADIANS(?)) * COS(RADIANS(p.latitude::float8))
-                             * POWER(SIN(RADIANS(p.longitude::float8 - ?) / 2), 2)
+                             POWER(SIN(RADIANS(u.latitude::float8 - ?) / 2), 2)
+                             + COS(RADIANS(?)) * COS(RADIANS(u.latitude::float8))
+                             * POWER(SIN(RADIANS(u.longitude::float8 - ?) / 2), 2)
                            ))) AS distance_km
-                    FROM professional_profiles p
-                    WHERE p.active AND p.latitude BETWEEN ? AND ? AND p.longitude BETWEEN ? AND ?
+                    FROM professional_profiles p JOIN users u ON u.id = p.admin_id
+                    WHERE p.active AND u.services_enabled AND u.latitude IS NOT NULL
+                      AND u.latitude BETWEEN ? AND ? AND u.longitude BETWEEN ? AND ?
                       AND (CAST(? AS text) IS NULL OR LOWER(p.category) = ?)
                       AND (NOT ? OR p.available)
                 ) found WHERE distance_km <= ? ORDER BY distance_km, id
@@ -64,19 +69,19 @@ public class ProfessionalSearchRepository {
                 .filter(token -> token.length() >= 3).toArray(String[]::new);
         return jdbc.query(con -> {
             var ps = con.prepareStatement("""
-                    SELECT p.id FROM professional_profiles p
+                    SELECT p.id FROM professional_profiles p JOIN users u ON u.id = p.admin_id
                     LEFT JOIN LATERAL (
-                        SELECT string_agg(s.title || ' ' || COALESCE(s.description, ''), ' ') AS text
-                        FROM professional_services s WHERE s.profile_id = p.id AND s.active
+                        SELECT string_agg(s.name_of_service || ' ' || COALESCE(s.description_of_service, ''), ' ') AS text
+                        FROM services_offered s WHERE s.user_id = p.admin_id AND s.active
                     ) offerings ON TRUE
                     WHERE p.active AND p.id = ANY(?)
-                      AND (LOWER(p.display_name) LIKE ? ESCAPE '\\'
+                      AND (LOWER(COALESCE(p.display_name, u.business_name, '')) LIKE ? ESCAPE '\\'
                         OR LOWER(p.headline) LIKE ? ESCAPE '\\'
                         OR LOWER(p.category) LIKE ? ESCAPE '\\'
                         OR LOWER(COALESCE(p.skills, '')) LIKE ? ESCAPE '\\'
                         OR LOWER(COALESCE(p.bio, '')) LIKE ? ESCAPE '\\'
                         OR LOWER(COALESCE(offerings.text, '')) LIKE ? ESCAPE '\\'
-                        OR ? <% LOWER(p.display_name) OR ? <% LOWER(p.headline)
+                        OR ? <% LOWER(COALESCE(p.display_name, u.business_name, '')) OR ? <% LOWER(p.headline)
                         OR ? <% LOWER(COALESCE(p.skills, ''))
                         OR ? <% LOWER(COALESCE(offerings.text, ''))
                         OR EXISTS (SELECT 1 FROM unnest(?::text[]) token
@@ -84,7 +89,7 @@ public class ProfessionalSearchRepository {
                                      LOWER(CONCAT_WS(' ', p.headline, p.category, p.skills, p.bio, offerings.text))
                                      LIKE '%' || token || '%'))
                     ORDER BY GREATEST(
-                        word_similarity(?, LOWER(p.display_name)),
+                        word_similarity(?, LOWER(COALESCE(p.display_name, u.business_name, ''))),
                         word_similarity(?, LOWER(p.headline)),
                         word_similarity(?, LOWER(COALESCE(p.skills, ''))),
                         word_similarity(?, LOWER(COALESCE(offerings.text, ''))),
@@ -130,8 +135,9 @@ public class ProfessionalSearchRepository {
         if (profileIds.isEmpty()) return result;
         jdbc.query(con -> {
             var ps = con.prepareStatement("""
-                    SELECT profile_id, id, title, description, price_from, price_unit
-                    FROM professional_services WHERE active AND profile_id = ANY(?) ORDER BY profile_id, id
+                    SELECT p.id, s.id, s.name_of_service, s.description_of_service, s.value_of_service, s.price_unit
+                    FROM professional_profiles p JOIN services_offered s ON s.user_id = p.admin_id AND s.active
+                    WHERE p.id = ANY(?) ORDER BY p.id, s.id
                     """);
             ps.setArray(1, ids(con, profileIds));
             return ps;
@@ -146,20 +152,22 @@ public class ProfessionalSearchRepository {
     /** Texto estable de perfil + ofertas activas para calcular content_hash. */
     public IndexSource indexSource(Long profileId) {
         List<IndexSource> rows = jdbc.query("""
-                SELECT p.id, p.active, p.display_name, p.headline, p.category, p.skills, p.bio,
-                       (SELECT string_agg(s.title || ' ' || COALESCE(s.description, ''), ' ' ORDER BY s.id)
-                        FROM professional_services s WHERE s.profile_id = p.id AND s.active)
-                FROM professional_profiles p WHERE p.id = ?
+                SELECT p.id, p.active AND u.services_enabled, COALESCE(p.display_name, u.business_name, u.full_name),
+                       p.headline, p.category, p.skills, p.bio,
+                       (SELECT string_agg(s.name_of_service || ' ' || COALESCE(s.description_of_service, ''), ' ' ORDER BY s.id)
+                        FROM services_offered s WHERE s.user_id = p.admin_id AND s.active)
+                FROM professional_profiles p JOIN users u ON u.id = p.admin_id WHERE p.id = ?
                 """, (rs, row) -> mapSource(rs), profileId);
         return rows.isEmpty() ? null : rows.getFirst();
     }
 
     public List<IndexSource> activePage(long afterId, int size) {
         return jdbc.query("""
-                SELECT p.id, p.active, p.display_name, p.headline, p.category, p.skills, p.bio,
-                       (SELECT string_agg(s.title || ' ' || COALESCE(s.description, ''), ' ' ORDER BY s.id)
-                        FROM professional_services s WHERE s.profile_id = p.id AND s.active)
-                FROM professional_profiles p WHERE p.active AND p.id > ? ORDER BY p.id LIMIT ?
+                SELECT p.id, p.active AND u.services_enabled, COALESCE(p.display_name, u.business_name, u.full_name),
+                       p.headline, p.category, p.skills, p.bio,
+                       (SELECT string_agg(s.name_of_service || ' ' || COALESCE(s.description_of_service, ''), ' ' ORDER BY s.id)
+                        FROM services_offered s WHERE s.user_id = p.admin_id AND s.active)
+                FROM professional_profiles p JOIN users u ON u.id = p.admin_id WHERE p.active AND p.id > ? ORDER BY p.id LIMIT ?
                 """, (rs, row) -> mapSource(rs), afterId, size);
     }
 

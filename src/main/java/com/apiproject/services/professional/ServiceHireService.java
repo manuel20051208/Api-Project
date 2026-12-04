@@ -4,6 +4,8 @@ import com.apiproject.DTOs.Professional.*;
 import com.apiproject.entities.professional.*;
 import com.apiproject.enums.HireStatus;
 import com.apiproject.repositories.professional.*;
+import com.apiproject.entities.admin.ServiceOffered;
+import com.apiproject.repositories.admin.ServiceOfferedRepository;
 import lombok.RequiredArgsConstructor;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.events.AppEvents;
@@ -29,7 +31,7 @@ public class ServiceHireService {
     private final ServiceHireRepository hires;
     private final ServiceHireReviewRepository reviews;
     private final ProfessionalProfileRepository profiles;
-    private final ProfessionalOfferingRepository offerings;
+    private final ServiceOfferedRepository services;
     private final ProfessionalProfileService profileService;
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
@@ -39,9 +41,9 @@ public class ServiceHireService {
         ProfessionalProfile profile = profiles.findByIdAndActiveTrue(profileId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Profesional no encontrado"));
         if (!profile.isAvailable()) throw new ResponseStatusException(CONFLICT, "El profesional no esta recibiendo trabajos");
-        if (profile.getClientId().equals(clientId)) throw new ResponseStatusException(BAD_REQUEST, "No puedes contratarte a ti mismo");
+        // V29: el profesional es un ADMIN y quien contrata un CLIENT; no hay autocontratacion posible.
         if (request.professionalServiceId() != null) {
-            ProfessionalOffering offering = offerings.findByIdAndProfileId(request.professionalServiceId(), profileId)
+            ServiceOffered offering = services.findByIdAndUserAdminId(request.professionalServiceId(), profile.getAdminId())
                     .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST, "Servicio invalido"));
             if (!offering.isActive()) throw new ResponseStatusException(BAD_REQUEST, "Servicio inactivo");
         }
@@ -63,7 +65,7 @@ public class ServiceHireService {
         hire.setScheduledFor(request.scheduledFor());
         hire.setCreatedAt(LocalDateTime.now());
         HireDTO dto = dto(hires.saveAndFlush(hire));
-        publish(dto, AppEvents.HireChanged.CREATED, profile.getClientId(), null);
+        publish(dto, AppEvents.HireChanged.CREATED, profile.getAdminId(), null);
         return dto;
     }
 
@@ -74,25 +76,27 @@ public class ServiceHireService {
                 : hires.findByClientIdAndStatusOrderByCreatedAtDesc(clientId, filter, pageable)).map(this::dto);
     }
 
+    /** Solicitudes recibidas por el ADMIN profesional. */
     @Transactional(readOnly = true)
-    public Page<HireDTO> incoming(Long clientId, String status, Pageable pageable) {
-        Long profileId = profileService.requireMine(clientId).getId();
+    public Page<HireDTO> incoming(Long adminId, String status, Pageable pageable) {
+        Long profileId = profileService.requireMine(adminId).getId();
         HireStatus filter = status(status);
         return (filter == null ? hires.findByProfileIdOrderByCreatedAtDesc(profileId, pageable)
                 : hires.findByProfileIdAndStatusOrderByCreatedAtDesc(profileId, filter, pageable)).map(this::dto);
     }
 
+    /** Detalle para sus dos partes: el CLIENT que contrato o el ADMIN contratado. */
     @Transactional(readOnly = true)
-    public HireDTO get(Long clientId, Long id) {
+    public HireDTO get(Party party, Long id) {
         ServiceHire hire = hires.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada"));
-        requireParty(hire, clientId);
+        requireParty(hire, party);
         return dto(hire);
     }
 
     @Transactional
-    public HireDTO decide(Long clientId, Long id, HireStatus target, HireDecisionDTO request) {
+    public HireDTO decide(Long adminId, Long id, HireStatus target, HireDecisionDTO request) {
         ServiceHire hire = locked(id);
-        requireProfessional(hire, clientId);
+        requireProfessional(hire, adminId);
         if (hire.getStatus() != HireStatus.PENDING) throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(target);
         hire.setRespondedAt(LocalDateTime.now());
@@ -102,28 +106,28 @@ public class ServiceHireService {
         }
         HireDTO dto = dto(hire);
         publish(dto, target == HireStatus.ACCEPTED ? AppEvents.HireChanged.ACCEPTED : AppEvents.HireChanged.REJECTED,
-                clientId, null);
+                adminId, null);
         return dto;
     }
 
     /** Completar cambia las estadisticas publicas: se invalida su cache. */
     @CacheEvict(value = CacheConstants.PROFESSIONAL_PLATFORM_STATS, allEntries = true)
     @Transactional
-    public HireDTO complete(Long clientId, Long id) {
+    public HireDTO complete(Long adminId, Long id) {
         ServiceHire hire = locked(id);
-        requireProfessional(hire, clientId);
+        requireProfessional(hire, adminId);
         if (hire.getStatus() != HireStatus.ACCEPTED) throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(HireStatus.COMPLETED);
         hire.setCompletedAt(LocalDateTime.now());
         HireDTO dto = dto(hire);
-        publish(dto, AppEvents.HireChanged.COMPLETED, clientId, null);
+        publish(dto, AppEvents.HireChanged.COMPLETED, adminId, null);
         return dto;
     }
 
     @Transactional
-    public HireDTO cancel(Long clientId, Long id, HireDecisionDTO request) {
+    public HireDTO cancel(Party party, Long id, HireDecisionDTO request) {
         ServiceHire hire = locked(id);
-        boolean professional = requireParty(hire, clientId);
+        boolean professional = requireParty(hire, party);
         if (hire.getStatus() != HireStatus.PENDING && hire.getStatus() != HireStatus.ACCEPTED)
             throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(HireStatus.CANCELLED);
@@ -131,7 +135,7 @@ public class ServiceHireService {
         hire.setCancelledAt(LocalDateTime.now());
         if (request != null) hire.setResponseNote(request.note());
         HireDTO dto = dto(hire);
-        publish(dto, AppEvents.HireChanged.CANCELLED, professionalClientId(hire), null);
+        publish(dto, AppEvents.HireChanged.CANCELLED, professionalAdminId(hire), null);
         return dto;
     }
 
@@ -153,7 +157,7 @@ public class ServiceHireService {
         HireReviewDTO saved;
         try { saved = reviewDto(reviews.saveAndFlush(review)); }
         catch (DataIntegrityViolationException ex) { throw new ResponseStatusException(CONFLICT, "Esta contratacion ya tiene reseña", ex); }
-        publish(dto(hire), AppEvents.HireChanged.REVIEWED, professionalClientId(hire), request.rating());
+        publish(dto(hire), AppEvents.HireChanged.REVIEWED, professionalAdminId(hire), request.rating());
         return saved;
     }
 
@@ -173,32 +177,46 @@ public class ServiceHireService {
         return hires.findLocked(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada"));
     }
 
-    private boolean requireParty(ServiceHire hire, Long clientId) {
-        boolean professional = profiles.findById(hire.getProfileId()).map(p -> p.getClientId().equals(clientId)).orElse(false);
-        if (!professional && !hire.getClientId().equals(clientId)) throw new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada");
-        return professional;
+    /**
+     * Quien llama: los ids de clients y de users son espacios distintos (pueden coincidir en numero),
+     * asi que la parte se decide por el tipo de cuenta del JWT, nunca solo por el id.
+     */
+    public record Party(Long id, boolean admin) {
+        public static Party client(Long id) { return new Party(id, false); }
+        public static Party admin(Long id) { return new Party(id, true); }
     }
 
-    private void requireProfessional(ServiceHire hire, Long clientId) {
-        if (!requireParty(hire, clientId) || hire.getClientId().equals(clientId)) throw new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada");
+    /** true si es el profesional (ADMIN), false si es quien contrato; 404 si no es parte. */
+    private boolean requireParty(ServiceHire hire, Party party) {
+        boolean belongs = party.admin()
+                ? profiles.findById(hire.getProfileId()).map(p -> p.getAdminId().equals(party.id())).orElse(false)
+                : hire.getClientId().equals(party.id());
+        if (!belongs) throw new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada");
+        return party.admin();
+    }
+
+    private void requireProfessional(ServiceHire hire, Long adminId) {
+        requireParty(hire, Party.admin(adminId));
     }
 
     /** Notificaciones y correos: se procesan despues del commit (AppEventNotificationListener / EventMailListener). */
-    private void publish(HireDTO h, String change, Long professionalClientId, Integer rating) {
-        events.publishEvent(new AppEvents.HireChanged(h.id(), change, professionalClientId, h.professionalName(),
+    private void publish(HireDTO h, String change, Long professionalAdminId, Integer rating) {
+        events.publishEvent(new AppEvents.HireChanged(h.id(), change, professionalAdminId, h.professionalName(),
                 h.clientId(), h.clientName(), h.serviceTitle(), h.description(), h.scheduledFor(), h.agreedPrice(),
                 h.responseNote(), h.cancelledBy(), rating));
     }
 
-    private Long professionalClientId(ServiceHire hire) {
-        return profiles.findById(hire.getProfileId()).map(ProfessionalProfile::getClientId).orElse(null);
+    private Long professionalAdminId(ServiceHire hire) {
+        return profiles.findById(hire.getProfileId()).map(ProfessionalProfile::getAdminId).orElse(null);
     }
 
     private HireDTO dto(ServiceHire h) {
         Map<String, Object> names = jdbc.queryForMap("""
-                SELECT p.display_name AS professional_name,p.photo AS professional_photo,c.full_name AS client_name,
-                       s.title AS service_title, EXISTS(SELECT 1 FROM service_hire_reviews r WHERE r.hire_id=?) AS reviewed
-                FROM professional_profiles p JOIN clients c ON c.id=? LEFT JOIN professional_services s ON s.id=? WHERE p.id=?
+                SELECT COALESCE(p.display_name, u.business_name, u.full_name) AS professional_name,
+                       u.profile_photo_url AS professional_photo, c.full_name AS client_name,
+                       s.name_of_service AS service_title, EXISTS(SELECT 1 FROM service_hire_reviews r WHERE r.hire_id=?) AS reviewed
+                FROM professional_profiles p JOIN users u ON u.id=p.admin_id JOIN clients c ON c.id=?
+                LEFT JOIN services_offered s ON s.id=? WHERE p.id=?
                 """, h.getId(), h.getClientId(), h.getProfessionalServiceId(), h.getProfileId());
         return new HireDTO(h.getId(), h.getProfileId(), (String) names.get("professional_name"), (String) names.get("professional_photo"),
                 h.getClientId(), (String) names.get("client_name"), h.getProfessionalServiceId(), (String) names.get("service_title"),
@@ -209,8 +227,8 @@ public class ServiceHireService {
 
     private HireReviewDTO reviewDto(ServiceHireReview r) {
         Map<String, Object> names = jdbc.queryForMap("""
-                SELECT c.full_name AS client_name,c.photo AS client_photo,s.title AS service_title
-                FROM clients c JOIN service_hires h ON h.id=? LEFT JOIN professional_services s ON s.id=h.professional_service_id WHERE c.id=?
+                SELECT c.full_name AS client_name,c.photo AS client_photo,s.name_of_service AS service_title
+                FROM clients c JOIN service_hires h ON h.id=? LEFT JOIN services_offered s ON s.id=h.professional_service_id WHERE c.id=?
                 """, r.getHireId(), r.getClientId());
         return new HireReviewDTO(r.getId(), r.getHireId(), r.getProfileId(), r.getClientId(), (String) names.get("client_name"),
                 (String) names.get("client_photo"), (String) names.get("service_title"), r.getRating(), r.getComment(), r.getCreatedAt());

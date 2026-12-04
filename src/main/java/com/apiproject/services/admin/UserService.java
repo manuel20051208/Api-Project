@@ -46,6 +46,7 @@ public class UserService {
     private final EmailVerificationService emailVerificationService;
     private final Cloudinary cloudinary;
     private final CacheManager cacheManager;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     @CachePut(value = CacheConstants.USER_RESPONSE, key = "#userId")
     @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#userId")
@@ -195,6 +196,31 @@ public class UserService {
         return toUserResponse(existing);
     }
 
+    /**
+     * Modulos del negocio (V29): TIENDA y/o SERVICIOS, al menos uno (400 si los dos son false o falta alguno).
+     * Sin tienda, sus productos dejan de salir en el catalogo, el mapa y el buscador. Sin servicios, su perfil
+     * profesional queda inactivo (no se borra) y deja de salir en /api/professionals/nearby; al volver a
+     * activarlos el perfil reaparece.
+     */
+    @Transactional
+    @CachePut(value = CacheConstants.USER_RESPONSE, key = "#id")
+    @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#id")
+    public UserResponseDTO updateBusinessModules(Long id, com.apiproject.DTOs.Admin.BusinessModulesRequestDTO request) {
+        if (request == null || request.storeEnabled() == null || request.servicesEnabled() == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "storeEnabled y servicesEnabled son obligatorios");
+        }
+        if (!request.storeEnabled() && !request.servicesEnabled()) {
+            throw new ResponseStatusException(BAD_REQUEST, "Activa al menos un modulo: tienda o servicios");
+        }
+        UserAdmin existing = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
+        existing.setStoreEnabled(request.storeEnabled());
+        existing.setServicesEnabled(request.servicesEnabled());
+        userRepository.save(existing);
+        events.publishEvent(new com.apiproject.events.AppEvents.BusinessModulesChanged(id, request.servicesEnabled()));
+        return toUserResponse(existing);
+    }
+
     /** Quita la ubicacion: la tienda deja de salir en /api/stores/nearby. Idempotente. */
     @Transactional
     @CachePut(value = CacheConstants.USER_RESPONSE, key = "#id")
@@ -308,7 +334,9 @@ public class UserService {
                 userAdmin.getColorTypes(),
                 userAdmin.getLatitude(),
                 userAdmin.getLongitude(),
-                userAdmin.getStoreAddress());
+                userAdmin.getStoreAddress(),
+                userAdmin.isStoreEnabled(),
+                userAdmin.isServicesEnabled());
     }
 
     private void cacheUserResponse(UserAdmin userAdmin) {

@@ -52,7 +52,7 @@ public class ProfessionalTrustService {
                        (SELECT count(*) FROM service_hire_reviews r WHERE r.profile_id=p.id AND r.rating=3) AS r3,
                        (SELECT count(*) FROM service_hire_reviews r WHERE r.profile_id=p.id AND r.rating=4) AS r4,
                        (SELECT count(*) FROM service_hire_reviews r WHERE r.profile_id=p.id AND r.rating=5) AS r5
-                FROM professional_profiles p JOIN clients c ON c.id=p.client_id WHERE p.id=?
+                FROM professional_profiles p JOIN users c ON c.id=p.admin_id WHERE p.id=?
                 """, profile.getId());
         long total = number(row, "total"), completed = number(row, "completed"), unique = number(row, "unique_clients");
         long repeat = number(row, "repeat_clients"), cancelled = number(row, "cancelled"), responded = number(row, "responded");

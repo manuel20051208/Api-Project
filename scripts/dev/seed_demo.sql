@@ -165,7 +165,7 @@ FROM demo_pros;
 
 INSERT INTO professional_profiles (client_id, display_name, headline, bio, category, skills, years_experience,
                                    hourly_rate, photo, phone, address, latitude, longitude, service_radius_km, available)
-SELECT c.id, p.name, p.headline, p.bio, p.category, p.skills, p.years, p.rate,
+SELECT c.id, p.name, p.headline, p.bio, UPPER(p.category), p.skills, p.years, p.rate,
        'https://picsum.photos/seed/' || split_part(p.email, '@', 1) || '/400/400',
        c.phone::TEXT, 'Barranquilla', p.lat, p.lng, p.radius, p.available
 FROM demo_pros p JOIN clients c ON c.email = p.email;

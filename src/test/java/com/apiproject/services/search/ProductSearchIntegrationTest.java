@@ -173,7 +173,9 @@ class ProductSearchIntegrationTest {
         List<ProductSearchHitDTO> hits = engine.search("tenis para correr", Set.of(adminId), 5);
         assertFalse(hits.isEmpty());
         assertEquals(zapatillasId, hits.getFirst().productId());
-        assertEquals("SEMANTIC", hits.getFirst().matchedBy());
+        // "tenis" tambien coincide por texto con la categoria Calzado (QueryExpansion): SEMANTIC o BOTH,
+        // pero nunca solo TEXT, porque el nombre y la descripcion no comparten palabras con la consulta
+        assertNotEquals("TEXT", hits.getFirst().matchedBy());
         assertFalse(ids(hits, "NEW").contains(licuadoraId), "la licuadora no se parece: queda bajo min-similarity");
 
         List<ProductSearchHitDTO> sh = engine.search("herramienta para construccion", Set.of(adminId), 5);

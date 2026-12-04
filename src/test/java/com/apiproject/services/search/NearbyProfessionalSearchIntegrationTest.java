@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** Datos aislados en el Pacifico sur y rollback al acabar cada prueba. */
@@ -64,7 +65,10 @@ class NearbyProfessionalSearchIntegrationTest {
 
     @Test
     void textoRadioFiltrosYConfianza() {
-        assertFalse(vectorStatus.refresh()); // Postgres local no tiene pgvector
+        // Modo TEXT: sin pgvector (local) o sin proveedor de embeddings (CI). La semantica se prueba en
+        // ProfessionalSemanticSearchTest.
+        vectorStatus.refresh();
+        assumeFalse(vectorStatus.semanticEnabled(), "con pgvector + proveedor la busqueda es HYBRID");
         NearbyProfessionalSearchResponseDTO result = service.search(" arreglar aire ", -45.0, -130.0,
                 10.0, null, null, null, null);
         assertEquals("TEXT", result.mode());

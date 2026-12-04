@@ -24,6 +24,10 @@ public class ProductSearchService {
     private final ProductSearchEngine engine;
 
     public ProductSearchResponseDTO search(String q, Integer limit) {
+        return search(q, limit, null, null);
+    }
+
+    public ProductSearchResponseDTO search(String q, Integer limit, String productType, String category) {
         String query = normalizeQuery(q);
         int max = limit != null ? limit : DEFAULT_LIMIT;
         if (max < 1 || max > MAX_LIMIT) {
@@ -31,7 +35,7 @@ public class ProductSearchService {
         }
         return new ProductSearchResponseDTO(query,
                 engine.semanticAvailable() ? ProductSearchResponseDTO.HYBRID : ProductSearchResponseDTO.TEXT,
-                engine.search(query, null, max));
+                engine.search(query, null, max, normalizeProductType(productType), normalizeCategory(category)));
     }
 
     public boolean semanticAvailable() {
@@ -46,5 +50,22 @@ public class ProductSearchService {
                     "q debe tener entre " + MIN_QUERY + " y " + MAX_QUERY + " caracteres");
         }
         return query;
+    }
+
+    public static String normalizeProductType(String value) {
+        String type = value == null ? "ALL" : value.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("ALL", "NEW", "SECOND_HAND").contains(type)) {
+            throw new ResponseStatusException(BAD_REQUEST, "productType debe ser NEW, SECOND_HAND o ALL");
+        }
+        return type;
+    }
+
+    public static String normalizeCategory(String value) {
+        if (value == null) return null;
+        String category = value.trim();
+        if (category.isEmpty() || category.length() > 100) {
+            throw new ResponseStatusException(BAD_REQUEST, "category debe tener entre 1 y 100 caracteres");
+        }
+        return category;
     }
 }

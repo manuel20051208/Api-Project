@@ -120,6 +120,17 @@ public class SecurityConfig {
                                         "/api/search/products",
                                         "/api/search/nearby"
                                 ).permitAll()
+                                // ===== Profesionales (personas que se contratan) y contrataciones =====
+                                // "Mi perfil" exige CLIENT (va antes que el GET publico /api/professionals/*)
+                                .requestMatchers("/api/professionals/me", "/api/professionals/me/**").hasRole("CLIENT")
+                                .requestMatchers(HttpMethod.GET,
+                                        "/api/professionals/nearby", // "arreglar aire" -> tecnicos cercanos
+                                        "/api/professionals/stats",  // confianza global del modulo
+                                        "/api/professionals/*",      // ficha publica
+                                        "/api/professionals/*/reviews",
+                                        "/api/professionals/*/trust"
+                                ).permitAll()
+                                .requestMatchers("/api/professionals/**", "/api/hires/**").hasRole("CLIENT")
                                 // Reindexar embeddings de su catalogo: solo la tienda
                                 .requestMatchers(HttpMethod.POST, "/api/search/reindex").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.GET,

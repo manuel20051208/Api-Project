@@ -40,8 +40,17 @@ public class NearbyProductSearchService {
     @Transactional(readOnly = true)
     public List<NearbyProductStoreDTO> search(String q, Double lat, Double lng, Double radiusKm,
                                                Integer limit, Integer productsPerStore) {
+        return search(q, lat, lng, radiusKm, limit, productsPerStore, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<NearbyProductStoreDTO> search(String q, Double lat, Double lng, Double radiusKm,
+                                               Integer limit, Integer productsPerStore,
+                                               String productType, String category) {
         String query = ProductSearchService.normalizeQuery(q); // mismas reglas que /api/search/products
         StoreLocatorService.validateCoordinates(lat, lng);
+        String type = ProductSearchService.normalizeProductType(productType);
+        String normalizedCategory = ProductSearchService.normalizeCategory(category);
         int storeLimit = limit == null ? DEFAULT_LIMIT : limit;
         if (storeLimit < 1 || storeLimit > MAX_LIMIT) {
             throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
@@ -61,14 +70,14 @@ public class NearbyProductSearchService {
 
         List<Long> adminIds = stores.stream().map(NearbyStoreProjection::getAdminId).toList();
         int hitLimit = Math.min(MAX_SEARCH_HITS, stores.size() * productLimit * 4);
-        List<ProductSearchHitDTO> hits = productSearchEngine.search(query, adminIds, hitLimit);
+        List<ProductSearchHitDTO> hits = productType == null && category == null
+                ? productSearchEngine.search(query, adminIds, hitLimit)
+                : productSearchEngine.search(query, adminIds, hitLimit, type, normalizedCategory);
         Map<Long, List<ProductSearchHitDTO>> hitsByAdmin = new HashMap<>();
         for (ProductSearchHitDTO hit : hits) {
             if (adminIds.contains(hit.adminId())) {
                 List<ProductSearchHitDTO> matches = hitsByAdmin.computeIfAbsent(hit.adminId(), ignored -> new ArrayList<>());
-                if (matches.size() < productLimit) {
-                    matches.add(hit);
-                }
+                matches.add(hit);
             }
         }
         if (hitsByAdmin.isEmpty()) {
@@ -84,7 +93,8 @@ public class NearbyProductSearchService {
         double radius = radiusKm == null ? StoreLocatorService.DEFAULT_RADIUS_KM : radiusKm;
         return stores.stream()
                 .filter(store -> hitsByAdmin.containsKey(store.getAdminId()))
-                .map(store -> rank(store, hitsByAdmin.get(store.getAdminId()), phones.get(store.getAdminId()), radius))
+                .map(store -> rank(store, hitsByAdmin.get(store.getAdminId()), phones.get(store.getAdminId()), radius,
+                        productLimit))
                 .sorted(Comparator.comparingDouble(RankedStore::rawScore).reversed()
                         .thenComparing(ranked -> ranked.dto().distanceKm())
                         .thenComparing(ranked -> ranked.dto().adminId()))
@@ -94,16 +104,27 @@ public class NearbyProductSearchService {
     }
 
     private static RankedStore rank(NearbyStoreProjection store, List<ProductSearchHitDTO> matches,
-                                    String phone, double radius) {
+                                    String phone, double radius, int productLimit) {
         double relevance = matches.getFirst().score();
-        for (int i = 1; i < matches.size(); i++) {
+        for (int i = 1; i < Math.min(matches.size(), productLimit); i++) {
             relevance += 0.1 * matches.get(i).score();
         }
         double rankScore = relevance / (1 + store.getDistanceKm() / radius);
+        Map<String, Long> frequencies = new HashMap<>();
+        for (ProductSearchHitDTO match : matches) {
+            if (match.category() != null) {
+                frequencies.merge(match.category(), 1L, Long::sum);
+            }
+        }
+        List<String> categories = frequencies.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                        .thenComparing(Map.Entry::getKey))
+                .map(Map.Entry::getKey).toList();
         NearbyProductStoreDTO dto = new NearbyProductStoreDTO(store.getAdminId(), store.getBusinessName(), store.getPhoto(),
                 store.getAddress(), phone, store.getLatitude(), store.getLongitude(),
                 BigDecimal.valueOf(store.getDistanceKm()).setScale(2, RoundingMode.HALF_UP),
-                round4(relevance), round4(rankScore), List.copyOf(matches));
+                round4(relevance), round4(rankScore), List.copyOf(matches.subList(0, Math.min(matches.size(), productLimit))),
+                matches.size(), categories);
         return new RankedStore(dto, rankScore);
     }
 

@@ -21,6 +21,10 @@ Construido con Java 25, Spring Boot 4.1.0 y PostgreSQL 16.
 - Notificaciones en tiempo real mediante Server-Sent Events.
 - Reportes descargables en Excel y PDF.
 - Documentación OpenAPI / Swagger.
+- **Búsqueda semántica con base de datos vectorial (pgvector)**: productos (nuevos y de segunda mano) y profesionales se buscan por significado, no solo por palabras ("zapatos" encuentra "tenis" o la categoría "Calzado"; "arreglar aire" encuentra técnicos de refrigeración).
+- **Mapa**: tiendas y profesionales cercanos (Haversine en SQL) con rutas por calles y orden óptimo de visita sobre el grafo vial de OSRM.
+- **Profesionales independientes**: personas que ofrecen sus servicios y son contratadas por los clientes desde la app (solicitud → aceptar/rechazar → completar → reseña verificada).
+- **Estadísticas de confianza** de cada profesional y del módulo de servicios (calificación bayesiana, trabajos completados, tasas de aceptación/cancelación, tiempo de respuesta, clientes recurrentes, insignias).
 
 ## Arquitectura
 
@@ -62,6 +66,10 @@ ReportServiceFactory.getService(type)
 | API | Spring Web MVC |
 | Persistencia | Spring Data JPA / Hibernate |
 | Base de datos | PostgreSQL 16 |
+| Base de datos vectorial | **pgvector** (embeddings de 768 dimensiones, índice HNSW, distancia coseno) |
+| Búsqueda de texto | pg_trgm (similitud por trigramas + `ILIKE`) |
+| Embeddings | Cualquier API compatible con OpenAI (`/v1/embeddings`: OpenAI, Ollama, Gemini…) |
+| Mapa y rutas | Haversine en SQL + OSRM (rutas, matriz de tiempos y TSP sobre el grafo de calles) |
 | Seguridad | Spring Security, JWT y OAuth2 Google |
 | Imágenes | Cloudinary |
 | Excel | Apache POI |
@@ -264,6 +272,10 @@ Authorization: Bearer <jwt>
 | Reportes | `GET /dashboard-controller/pdf` | ADMIN | Descargar PDF |
 | Ventas | `GET /api/sales-items/show-with-limits` | ADMIN | Consultar ventas paginadas |
 | Tiempo real | `GET /api/notification/stream` | ADMIN | Stream SSE de notificaciones |
+| Búsqueda | `GET /api/search/nearby` | Público | Tiendas cercanas que venden lo buscado (pgvector + texto) |
+| Servicios | `GET /api/professionals/nearby` | Público | Profesionales cercanos para lo que necesitas |
+| Servicios | `POST /api/professionals/{id}/hires` | CLIENT | Contratar a un profesional |
+| Confianza | `GET /api/professionals/stats` | Público | Estadísticas de confianza del módulo de servicios |
 
 La lista completa de endpoints y payloads está en Swagger (y en el archivo local `API_FRONTEND_CONSUMPTION.txt`, que no se versiona).
 
@@ -312,6 +324,64 @@ Las escrituras (crear, actualizar, borrado suave) invalidan todas las claves de 
 ![CU-003 Consultar catálogo de productos](diagrams/Secuencia/cu-003-consultar-catalogo-de-productos.svg)
 
 Relacionado: [CU-004 Consultar catálogo de segunda mano](diagrams/Secuencia/cu-004-consultar-catalogo-de-segunda-mano.svg)
+
+</details>
+
+## Búsqueda semántica con base de datos vectorial (pgvector)
+
+<details>
+<summary>Mostrar / ocultar</summary>
+
+La búsqueda de **productos** (nuevos y de segunda mano) y de **profesionales** usa PostgreSQL como **base de datos vectorial** con la extensión [pgvector](https://github.com/pgvector/pgvector): cada producto y cada perfil profesional se convierte en un *embedding* (vector de 768 números que representa su significado) y se guarda en `product_embeddings` / `professional_embeddings` con un índice **HNSW** por distancia coseno. Así "zapatos" encuentra "tenis de running" y "arreglar aire" encuentra a un "técnico en refrigeración", aunque no compartan palabras.
+
+```text
+consulta ("arreglar aire")
+   ├─► embedding de la consulta (API compatible con OpenAI, cacheado 1 h)
+   │      └─► pgvector: vecinos más cercanos por coseno (HNSW)  ─┐
+   └─► pg_trgm: coincidencia de palabras y errores de tipeo ─────┤
+                                                                 ▼
+                         Reciprocal Rank Fusion (relevancia 0..1, matchedBy SEMANTIC | TEXT | BOTH)
+                                                                 ▼
+                  geolocalización (caja + Haversine en SQL) + confianza → ranking final
+```
+
+- **Híbrida**: el resultado vectorial se fusiona con la búsqueda de texto (`pg_trgm`) usando *Reciprocal Rank Fusion*; sin pgvector o sin proveedor de embeddings degrada a solo texto (`mode: "TEXT"`) sin romper nada.
+- **Indexado incremental**: al crear/editar/dar de baja un producto o un perfil se publica un evento y, después del commit, se recalcula su vector solo si cambió el texto (`content_hash`); una pasada periódica rellena lo pendiente y borra huérfanos.
+- **Proveedor intercambiable**: cualquier API con el formato `/v1/embeddings` de OpenAI (OpenAI, Gemini, Ollama, Mistral…) con variables `EMBEDDINGS_*`.
+- **Sin pgvector** (p. ej. PostgreSQL local): la migración no falla, deja un aviso y se activa después con `db/manual/enable_pgvector.sql`.
+
+> pgvector se usa para **buscar por significado**. El **mapa** es otra pieza: la cercanía se calcula con Haversine en SQL y las rutas por calles, la comparación de tiendas y el orden óptimo de visita (TSP) salen del **grafo vial de OSRM**.
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /api/search/products?q=&limit=&productType=&category=` | Productos por significado + texto (`productType` = `NEW` \| `SECOND_HAND` \| `ALL`). |
+| `GET /api/search/nearby?q=&lat=&lng=&radiusKm=&productType=&category=` | **Mapa de la tienda**: "zapatos" → tiendas cercanas que venden ese tipo de producto, con `matchedProducts`, `totalMatches` y `matchedCategories`. |
+| `GET /api/professionals/nearby?q=&lat=&lng=&radiusKm=&category=&availableOnly=&minRating=` | **Mapa de servicios**: "arreglar aire" → profesionales cercanos que lo hacen, ordenados por relevancia × cercanía × confianza. |
+
+</details>
+
+## Servicios: profesionales independientes y confianza
+
+<details>
+<summary>Mostrar / ocultar</summary>
+
+Además de las tiendas, una **persona** puede ofrecer sus servicios (electricista, técnico de aires, plomero…): cualquier cuenta de cliente activa su **perfil profesional** (titular, categoría, habilidades, tarifa, ubicación y radio de trabajo) y publica sus servicios. Otros clientes la encuentran en el mapa y la **contratan desde la app**. Este módulo es independiente de la tienda: en la tienda solo se buscan productos (nuevos o de segunda mano).
+
+**Contratación**: `PENDING → ACCEPTED | REJECTED`, `ACCEPTED → COMPLETED`, `PENDING/ACCEPTED → CANCELLED`, con bloqueo `FOR UPDATE` en cada cambio de estado. Solo una contratación **completada** permite una **reseña verificada** (una por trabajo, la hace quien contrató).
+
+**Estadísticas de confianza** (todas salen de contrataciones reales):
+
+- **Por profesional** (`GET /api/professionals/{id}/trust`): calificación promedio y **bayesiana** (evita que 1 reseña de 5★ gane a 40 de 4,8★), distribución 1–5★, trabajos completados, clientes únicos y recurrentes, tasas de aceptación, finalización y cancelación, mediana del tiempo de respuesta, correo verificado, un **trustScore 0–100** e insignias (`TOP_RATED`, `FAST_RESPONSE`, `RECURRING_CLIENTS`, `EXPERIENCED`…).
+- **De la plataforma** (`GET /api/professionals/stats`): profesionales activos y disponibles, trabajos completados (y en los últimos 30 días), calificación media, % de satisfacción (4–5★), tiempo de respuesta, tasa de recontratación y categorías principales.
+
+| Endpoint | Rol | Descripción |
+|---|---|---|
+| `GET/PUT/DELETE /api/professionals/me` | CLIENT | Mi perfil profesional |
+| `POST /api/professionals/me/services` · `PUT/DELETE …/{id}` | CLIENT | Mis servicios |
+| `GET /api/professionals/{id}` · `/reviews` · `/trust` | Público | Ficha, reseñas verificadas y confianza |
+| `POST /api/professionals/{id}/hires` | CLIENT | Contratar |
+| `GET /api/hires/my` · `/incoming` · `/{id}` | CLIENT | Mis contrataciones (como cliente / como profesional) |
+| `POST /api/hires/{id}/accept` · `/reject` · `/complete` · `/cancel` · `/review` | CLIENT | Flujo y reseña |
 
 </details>
 
@@ -364,13 +434,15 @@ Al asignar, `usageLimit` no puede superar el `quantity` del cupón (400).
 <details>
 <summary>Mostrar / ocultar</summary>
 
-El esquema se versiona con **Flyway** en [src/main/resources/db/migration](src/main/resources/db/migration) (migraciones `V1__…` → `V9__…`; `V9` cifra con bcrypt, vía `pgcrypto`, las contraseñas legacy que hubieran quedado en texto plano) y el modelo visual está en [schema.dbml](src/main/resources/db/schema.dbml). Incluye tablas y vistas para:
+El esquema se versiona con **Flyway** en [src/main/resources/db/migration](src/main/resources/db/migration) (migraciones `V1__…` → `V27__…`; `V9` cifra con bcrypt, vía `pgcrypto`, las contraseñas legacy que hubieran quedado en texto plano) y el modelo visual está en [schema.dbml](src/main/resources/db/schema.dbml). Incluye tablas y vistas para:
 
 - Usuarios administradores.
 - Clientes y tarjetas de pago simuladas.
 - Productos e imágenes.
 - Ventas y elementos de venta.
 - Dashboard y reportes.
+- Embeddings de búsqueda en **pgvector** (`product_embeddings`, `professional_embeddings`, índice HNSW).
+- Profesionales, sus servicios, contrataciones y reseñas verificadas (`professional_profiles`, `professional_services`, `service_hires`, `service_hire_reviews`).
 
 Vistas principales:
 
@@ -402,7 +474,7 @@ src/main/java/com/apiproject/
 src/main/resources/
 ├── application.properties
 └── db/
-    ├── migration/       Migraciones Flyway (V1__… → V7__…)
+    ├── migration/       Migraciones Flyway (V1__… → V27__…)
     └── schema.dbml      Modelo visual
 ```
 

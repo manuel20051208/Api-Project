@@ -71,6 +71,8 @@ class NearbyProductSearchServiceTest {
 
         assertEquals(List.of(1L, 2L), result.stream().map(NearbyProductStoreDTO::adminId).toList());
         assertEquals(List.of(a, c), result.getFirst().matchedProducts());
+        assertEquals(3, result.getFirst().totalMatches());
+        assertEquals(List.of("Comida"), result.getFirst().matchedCategories());
         assertEquals(0.97, result.getFirst().relevance());
         assertEquals("3001234567", result.getFirst().phone());
         assertNull(result.get(1).phone());

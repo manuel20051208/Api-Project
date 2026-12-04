@@ -44,8 +44,10 @@ public class ProductSearchController {
     @GetMapping("/products")
     public ProductSearchResponseDTO search(
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Integer limit) {
-        return productSearchService.search(q, limit);
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) String productType,
+            @RequestParam(required = false) String category) {
+        return productSearchService.search(q, limit, productType, category);
     }
 
     @Operation(

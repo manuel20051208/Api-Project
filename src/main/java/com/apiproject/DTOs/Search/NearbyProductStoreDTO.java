@@ -15,5 +15,7 @@ public record NearbyProductStoreDTO(
         BigDecimal distanceKm,
         double relevance,
         double rankScore,
-        List<ProductSearchHitDTO> matchedProducts
+        List<ProductSearchHitDTO> matchedProducts,
+        int totalMatches,
+        List<String> matchedCategories
 ) {}

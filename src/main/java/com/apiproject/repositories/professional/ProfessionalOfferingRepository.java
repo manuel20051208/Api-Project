@@ -10,4 +10,6 @@ public interface ProfessionalOfferingRepository extends JpaRepository<Profession
     List<ProfessionalOffering> findByProfileIdAndActiveTrueOrderByIdAsc(Long profileId);
 
     Optional<ProfessionalOffering> findByIdAndProfileId(Long id, Long profileId);
+
+    long countByProfileIdAndActiveTrue(Long profileId);
 }

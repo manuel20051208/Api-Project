@@ -1,5 +1,8 @@
 package com.apiproject.DTOs.General;
 
+import com.apiproject.DTOs.support.GoogleMapsLinks;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -21,6 +24,12 @@ public record StoreRouteDTO(
         BigDecimal straightLineKm,
         Geometry geometry
 ) {
+    /** La misma ruta abierta en Google Maps, con el modo pedido (driving|walking|cycling). */
+    @JsonProperty("googleMapsUrl")
+    public String googleMapsUrl() {
+        return GoogleMapsLinks.directions(latitude, longitude, mode);
+    }
+
     /** GeoJSON LineString. */
     public record Geometry(String type, List<double[]> coordinates) {
         public static Geometry lineString(List<double[]> coordinates) {

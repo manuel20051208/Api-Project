@@ -316,3 +316,5 @@ El esquema se gestiona con **Flyway** (única fuente de verdad): migraciones ver
 - Swagger: `http://localhost:8080/swagger-ui.html` · Health: `/actuator/health`
 - Notas Obsidian: `docs/` (solo local) · Grafo: `graphify-out/` (solo local; `graphify query/path/explain`) · Diagramas: `diagrams/`
 - Frontend: `API_FRONTEND_CONSUMPTION.txt` (solo local)
+
+> 2026-12-04 **Google Maps "Cómo llegar"**: `NearbyStoreDTO`, `NearbyProductStoreDTO` y `StoreRouteDTO` exponen `googleMapsUrl` (metodo derivado `@JsonProperty`, no componente del record) armado por `DTOs/support/GoogleMapsLinks` (sin API key; sin origen = ubicacion del dispositivo; travelmode desde `mode`). El mapa propio (Leaflet + OSRM) no cambia.

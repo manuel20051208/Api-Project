@@ -1,5 +1,8 @@
 package com.apiproject.DTOs.General;
 
+import com.apiproject.DTOs.support.GoogleMapsLinks;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.math.BigDecimal;
 
 /**
@@ -17,4 +20,9 @@ public record NearbyStoreDTO(
         BigDecimal distanceKm,
         Long activeProducts
 ) {
+    /** "Como llegar" en Google Maps (en carro). */
+    @JsonProperty("googleMapsUrl")
+    public String googleMapsUrl() {
+        return GoogleMapsLinks.directions(latitude, longitude, null);
+    }
 }

@@ -41,4 +41,6 @@ public final class CacheConstants {
     public static final String STORE_TRIPS = "storeTrips";
     /** jti de access tokens revocados por logout (true/false). */
     public static final String REVOKED_ACCESS_TOKENS = "revokedAccessTokens";
+    /** Estadisticas publicas de confianza; vencen a los diez minutos. */
+    public static final String PROFESSIONAL_PLATFORM_STATS = "professionalPlatformStats";
 }

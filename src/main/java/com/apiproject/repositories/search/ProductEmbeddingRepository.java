@@ -91,8 +91,13 @@ public class ProductEmbeddingRepository {
      * </ul>
      */
     public List<VectorMatch> nearest(float[] query, Collection<Long> adminIds, int k, double minSimilarity) {
+        return nearest(query, adminIds, k, minSimilarity, "ALL", null);
+    }
+
+    public List<VectorMatch> nearest(float[] query, Collection<Long> adminIds, int k, double minSimilarity,
+                                     String productType, String category) {
         String vector = toLiteral(query);
-        if (adminIds == null) {
+        if (adminIds == null && "ALL".equals(productType) && category == null) {
             int fetch = Math.min(1000, k * 3);
             // SET LOCAL solo dura la transaccion de quien llama (readOnly del servicio)
             jdbc.execute("SET LOCAL hnsw.ef_search = " + Math.max(40, fetch));
@@ -104,15 +109,48 @@ public class ProductEmbeddingRepository {
                         LIMIT ?
                     ) n
                     WHERE n.similarity >= ?
-                      AND (   (n.product_type = 'NEW' AND EXISTS (
-                                  SELECT 1 FROM products p WHERE p.id = n.product_id AND p.active))
-                           OR (n.product_type = 'SECOND_HAND' AND EXISTS (
+                      AND (   (n.product_type = 'NEW' AND (? = 'ALL' OR ? = 'NEW') AND EXISTS (
+                                  SELECT 1 FROM products p WHERE p.id = n.product_id AND p.active
+                                    AND (CAST(? AS text) IS NULL OR LOWER(p.category) = ?)))
+                           OR (n.product_type = 'SECOND_HAND' AND (? = 'ALL' OR ? = 'SECOND_HAND') AND EXISTS (
                                   SELECT 1 FROM secondhand_product s WHERE s.id = n.product_id AND s.active
+                                    AND (CAST(? AS text) IS NULL OR LOWER(s.category) = ?)
                                   AND EXISTS (SELECT 1 FROM secondhand_product_images i WHERE i.product_id = s.id))))
                     ORDER BY n.similarity DESC
                     LIMIT ?
                     """, (rs, i) -> new VectorMatch(rs.getString(1), rs.getLong(2), rs.getDouble(3)),
-                    vector, vector, fetch, minSimilarity, k);
+                    vector, vector, fetch, minSimilarity,
+                    productType, productType, category == null ? null : category.toLowerCase(), category == null ? null : category.toLowerCase(),
+                    productType, productType, category == null ? null : category.toLowerCase(), category == null ? null : category.toLowerCase(), k);
+        }
+        if (adminIds == null) {
+            // Con filtro global, ordenar todos los productos filtrados evita perder coincidencias
+            // porque el top de HNSW sin filtro pertenezca a otra categoria o tipo.
+            return jdbc.query(con -> {
+                var ps = con.prepareStatement("""
+                        WITH candidates AS MATERIALIZED (
+                            SELECT 'NEW' AS product_type, p.id AS product_id FROM products p
+                            WHERE p.active AND ? AND (CAST(? AS text) IS NULL OR LOWER(p.category) = ?)
+                            UNION ALL
+                            SELECT 'SECOND_HAND', s.id FROM secondhand_product s
+                            WHERE s.active AND ? AND (CAST(? AS text) IS NULL OR LOWER(s.category) = ?)
+                              AND EXISTS (SELECT 1 FROM secondhand_product_images i WHERE i.product_id = s.id)
+                        )
+                        SELECT e.product_type, e.product_id, 1 - (e.embedding <=> CAST(? AS vector)) AS similarity
+                        FROM candidates c JOIN product_embeddings e
+                          ON e.product_type = c.product_type AND e.product_id = c.product_id
+                        WHERE 1 - (e.embedding <=> CAST(? AS vector)) >= ?
+                        ORDER BY e.embedding <=> CAST(? AS vector) LIMIT ?
+                        """);
+                String c = category == null ? null : category.toLowerCase();
+                ps.setBoolean(1, "ALL".equals(productType) || "NEW".equals(productType));
+                ps.setString(2, c); ps.setString(3, c);
+                ps.setBoolean(4, "ALL".equals(productType) || "SECOND_HAND".equals(productType));
+                ps.setString(5, c); ps.setString(6, c);
+                ps.setString(7, vector); ps.setString(8, vector);
+                ps.setDouble(9, minSimilarity); ps.setString(10, vector); ps.setInt(11, k);
+                return ps;
+            }, (rs, i) -> new VectorMatch(rs.getString(1), rs.getLong(2), rs.getDouble(3)));
         }
         if (adminIds.isEmpty()) {
             return List.of();
@@ -121,10 +159,10 @@ public class ProductEmbeddingRepository {
             var ps = con.prepareStatement("""
                     WITH candidates AS MATERIALIZED (
                         SELECT 'NEW' AS product_type, p.id AS product_id FROM products p
-                        WHERE p.active AND p.id_users = ANY(?)
+                        WHERE p.active AND p.id_users = ANY(?) AND ? AND (CAST(? AS text) IS NULL OR LOWER(p.category) = ?)
                         UNION ALL
                         SELECT 'SECOND_HAND', s.id FROM secondhand_product s
-                        WHERE s.active AND s.id_users = ANY(?)
+                        WHERE s.active AND s.id_users = ANY(?) AND ? AND (CAST(? AS text) IS NULL OR LOWER(s.category) = ?)
                           AND EXISTS (SELECT 1 FROM secondhand_product_images i WHERE i.product_id = s.id)
                     )
                     SELECT m.product_type, m.product_id, m.similarity FROM (
@@ -138,10 +176,16 @@ public class ProductEmbeddingRepository {
                     """);
             Array ids = con.createArrayOf("bigint", adminIds.stream().filter(Objects::nonNull).toArray());
             ps.setArray(1, ids);
-            ps.setArray(2, ids);
-            ps.setString(3, vector);
-            ps.setDouble(4, minSimilarity);
-            ps.setInt(5, k);
+            ps.setBoolean(2, "ALL".equals(productType) || "NEW".equals(productType));
+            ps.setString(3, category == null ? null : category.toLowerCase());
+            ps.setString(4, category == null ? null : category.toLowerCase());
+            ps.setArray(5, ids);
+            ps.setBoolean(6, "ALL".equals(productType) || "SECOND_HAND".equals(productType));
+            ps.setString(7, category == null ? null : category.toLowerCase());
+            ps.setString(8, category == null ? null : category.toLowerCase());
+            ps.setString(9, vector);
+            ps.setDouble(10, minSimilarity);
+            ps.setInt(11, k);
             return ps;
         }, (rs, i) -> new VectorMatch(rs.getString(1), rs.getLong(2), rs.getDouble(3)));
     }

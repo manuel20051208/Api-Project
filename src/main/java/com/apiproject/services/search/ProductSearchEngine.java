@@ -23,6 +23,12 @@ public interface ProductSearchEngine {
      */
     List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit);
 
+    /** Filtros opcionales; el metodo original conserva compatibilidad con los consumidores existentes. */
+    default List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit,
+                                             String productType, String category) {
+        return search(query, adminIds, limit);
+    }
+
     /** true si la busqueda semantica esta activa (pgvector + proveedor de embeddings). */
     boolean semanticAvailable();
 }

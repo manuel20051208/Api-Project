@@ -37,7 +37,9 @@ public class NearbySearchController {
             @RequestParam(required = false) Double lng,
             @RequestParam(required = false) Double radiusKm,
             @RequestParam(required = false) Integer limit,
-            @RequestParam(required = false) Integer productsPerStore) {
-        return nearbyProductSearchService.search(q, lat, lng, radiusKm, limit, productsPerStore);
+            @RequestParam(required = false) Integer productsPerStore,
+            @RequestParam(required = false) String productType,
+            @RequestParam(required = false) String category) {
+        return nearbyProductSearchService.search(q, lat, lng, radiusKm, limit, productsPerStore, productType, category);
     }
 }

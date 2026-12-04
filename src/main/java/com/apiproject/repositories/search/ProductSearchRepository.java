@@ -1,6 +1,7 @@
 package com.apiproject.repositories.search;
 
 import com.apiproject.DTOs.Search.ProductSearchHitDTO;
+import com.apiproject.services.search.QueryExpansion;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -44,11 +45,17 @@ public class ProductSearchRepository {
      * {@code <%}). Score 0..1: pesa mas el nombre que la descripcion.
      */
     public List<TextMatch> textSearch(String query, Collection<Long> adminIds, int k) {
+        return textSearch(query, adminIds, k, "ALL", null);
+    }
+
+    public List<TextMatch> textSearch(String query, Collection<Long> adminIds, int k,
+                                      String productType, String category) {
         if (adminIds != null && adminIds.isEmpty()) {
             return List.of();
         }
         String q = query.toLowerCase();
         String like = "%" + escapeLike(q) + "%";
+        String[] expanded = QueryExpansion.categories(q).toArray(String[]::new);
         String storeFilterNew = adminIds == null ? "" : " AND p.id_users = ANY(?)";
         String storeFilterSh = adminIds == null ? "" : " AND s.id_users = ANY(?)";
         String sql = """
@@ -57,22 +64,26 @@ public class ProductSearchRepository {
                            GREATEST(word_similarity(?, LOWER(p.name)),
                                     CASE WHEN LOWER(p.name) LIKE ? ESCAPE '\\' THEN 0.9 ELSE 0 END,
                                     CASE WHEN LOWER(p.category) LIKE ? ESCAPE '\\' THEN 0.6 ELSE 0 END,
+                                    CASE WHEN LOWER(p.category) = ANY(?) THEN 0.6 ELSE 0 END,
                                     CASE WHEN LOWER(p.description) LIKE ? ESCAPE '\\' THEN 0.5 ELSE 0 END) AS score
                     FROM products p
-                    WHERE p.active%s
+                    WHERE p.active%s AND ? AND (CAST(? AS text) IS NULL OR LOWER(p.category) = ?)
                       AND (LOWER(p.name) LIKE ? ESCAPE '\\' OR LOWER(p.category) LIKE ? ESCAPE '\\'
-                           OR LOWER(p.description) LIKE ? ESCAPE '\\' OR ? <%% LOWER(p.name))
+                           OR LOWER(p.description) LIKE ? ESCAPE '\\' OR ? <%% LOWER(p.name)
+                           OR LOWER(p.category) = ANY(?))
                     UNION ALL
                     SELECT 'SECOND_HAND', s.id,
                            GREATEST(word_similarity(?, LOWER(s.name)),
                                     CASE WHEN LOWER(s.name) LIKE ? ESCAPE '\\' THEN 0.9 ELSE 0 END,
                                     CASE WHEN LOWER(s.category) LIKE ? ESCAPE '\\' THEN 0.6 ELSE 0 END,
+                                    CASE WHEN LOWER(s.category) = ANY(?) THEN 0.6 ELSE 0 END,
                                     CASE WHEN LOWER(s.description) LIKE ? ESCAPE '\\' THEN 0.5 ELSE 0 END)
                     FROM secondhand_product s
-                    WHERE s.active%s
+                    WHERE s.active%s AND ? AND (CAST(? AS text) IS NULL OR LOWER(s.category) = ?)
                       AND EXISTS (SELECT 1 FROM secondhand_product_images i WHERE i.product_id = s.id)
                       AND (LOWER(s.name) LIKE ? ESCAPE '\\' OR LOWER(s.category) LIKE ? ESCAPE '\\'
-                           OR LOWER(s.description) LIKE ? ESCAPE '\\' OR ? <%% LOWER(s.name))
+                           OR LOWER(s.description) LIKE ? ESCAPE '\\' OR ? <%% LOWER(s.name)
+                           OR LOWER(s.category) = ANY(?))
                 ) t
                 ORDER BY score DESC, product_id DESC
                 LIMIT ?
@@ -84,14 +95,19 @@ public class ProductSearchRepository {
                 ps.setString(i++, q);
                 ps.setString(i++, like);
                 ps.setString(i++, like);
+                ps.setArray(i++, con.createArrayOf("text", expanded));
                 ps.setString(i++, like);
                 if (adminIds != null) {
                     ps.setArray(i++, bigintArray(con, adminIds));
                 }
+                ps.setBoolean(i++, "ALL".equals(productType) || (part == 0 ? "NEW" : "SECOND_HAND").equals(productType));
+                ps.setString(i++, category == null ? null : category.toLowerCase());
+                ps.setString(i++, category == null ? null : category.toLowerCase());
                 ps.setString(i++, like);
                 ps.setString(i++, like);
                 ps.setString(i++, like);
                 ps.setString(i++, q);
+                ps.setArray(i++, con.createArrayOf("text", expanded));
             }
             ps.setInt(i, k);
             return ps;

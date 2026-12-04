@@ -234,4 +234,29 @@ class ProductSearchIntegrationTest {
         assertEquals("[]", mvc.perform(get("/api/search/nearby").param("q", "algo que nadie vende xyz")
                 .param("lat", "10.98").param("lng", "-74.78")).andReturn().getResponse().getContentAsString());
     }
+
+    @Test
+    void filtrosTipoCategoriaYExpansionDeTextoEnMapa() throws Exception {
+        jdbc.update("UPDATE users SET latitude = 10.9800, longitude = -74.7889 WHERE id = ?", adminId);
+        product(adminId, "Botas impermeables", "Calzado", "Para lluvia", true);
+        product(adminId, "Sandalias", "Calzado", "Livianas", true);
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(springSecurityFilterChain).build();
+
+        String body = mvc.perform(get("/api/search/nearby").param("q", "zapatos")
+                .param("lat", "10.9800").param("lng", "-74.7889")
+                .param("productType", "NEW").param("category", "calzado")
+                .param("productsPerStore", "1")).andReturn().getResponse().getContentAsString();
+        tools.jackson.databind.JsonNode stores = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body);
+        assertTrue(stores.size() >= 1, body);
+        tools.jackson.databind.JsonNode first = stores.get(0);
+        assertEquals(1, first.get("matchedProducts").size());
+        assertTrue(first.get("totalMatches").asInt() >= 3, body);
+        assertEquals("Calzado", first.get("matchedCategories").get(0).asString());
+        assertTrue(engine.search("taladro", List.of(adminId), 10, "NEW", null).isEmpty());
+        assertEquals(Set.of(shTaladroId), ids(engine.search("taladro", List.of(adminId), 10,
+                "SECOND_HAND", "herramientas"), "SECOND_HAND"));
+        assertEquals(400, mvc.perform(get("/api/search/nearby").param("q", "zapatos")
+                .param("lat", "10.98").param("lng", "-74.78").param("productType", "USED"))
+                .andReturn().getResponse().getStatus());
+    }
 }

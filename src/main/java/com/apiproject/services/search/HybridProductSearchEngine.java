@@ -78,12 +78,18 @@ public class HybridProductSearchEngine implements ProductSearchEngine {
 
     @Override
     public List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit) {
+        return search(query, adminIds, limit, "ALL", null);
+    }
+
+    @Override
+    public List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit,
+                                             String productType, String category) {
         if (adminIds != null && adminIds.isEmpty()) {
             return List.of();
         }
         int candidates = Math.max(limit, CANDIDATES);
-        List<Key> semantic = semanticRanking(query, adminIds, candidates);
-        List<Key> text = searchRepository.textSearch(query, adminIds, candidates).stream()
+        List<Key> semantic = semanticRanking(query, adminIds, candidates, productType, category);
+        List<Key> text = searchRepository.textSearch(query, adminIds, candidates, productType, category).stream()
                 .map(m -> new Key(m.productType(), m.productId()))
                 .toList();
 
@@ -102,14 +108,16 @@ public class HybridProductSearchEngine implements ProductSearchEngine {
         return out;
     }
 
-    private List<Key> semanticRanking(String query, Collection<Long> adminIds, int k) {
+    private List<Key> semanticRanking(String query, Collection<Long> adminIds, int k,
+                                      String productType, String category) {
         if (!vectorStoreStatus.semanticEnabled()) {
             return List.of();
         }
         try {
             float[] vector = queryVectors.get(query.toLowerCase(Locale.ROOT), embeddingClient::embedQuery);
             List<ProductEmbeddingRepository.VectorMatch> matches =
-                    vectorTx.execute(status -> embeddingRepository.nearest(vector, adminIds, k, minSimilarity));
+                    vectorTx.execute(status -> embeddingRepository.nearest(vector, adminIds, k, minSimilarity,
+                            productType, category));
             return matches == null ? List.of() : matches.stream()
                     .map(m -> new Key(m.productType(), m.productId()))
                     .toList();

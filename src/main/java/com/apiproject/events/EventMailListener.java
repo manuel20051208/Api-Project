@@ -21,8 +21,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Correos al cliente por eventos: compra confirmada, cupon recibido y compra cancelada por la
- * tienda. Despues del commit y en otro hilo (@Async): la operacion no espera al SMTP. Nunca
+ * Correos al cliente por eventos: compra confirmada, cupon recibido, compra cancelada por la
+ * tienda y contrataciones de profesionales (solicitud nueva y aceptada). Despues del commit y en otro hilo (@Async): la operacion no espera al SMTP. Nunca
  * relanza: un SMTP caido solo deja el error en el log (la notificacion en la app igual queda).
  */
 @Slf4j
@@ -101,6 +101,71 @@ public class EventMailListener {
                         "Ver mis compras",
                         portalUrl(),
                         "Si tienes dudas, contacta directamente a la tienda.")));
+    }
+
+    /**
+     * Correos de contrataciones: solo los que piden accion o cambian planes. CREATED -> al profesional
+     * (tiene que aceptar o rechazar), ACCEPTED -> a quien contrato. El resto queda solo en la app.
+     */
+    @Async
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void onHireChanged(AppEvents.HireChanged event) {
+        String job = StringUtils.hasText(event.serviceTitle()) ? event.serviceTitle() : "Trabajo #" + event.hireId();
+        if (AppEvents.HireChanged.CREATED.equals(event.change()) && event.professionalClientId() != null) {
+            String client = StringUtils.hasText(event.clientName()) ? event.clientName().trim() : "Un cliente";
+            List<MailTemplates.Row> rows = new ArrayList<>();
+            rows.add(new MailTemplates.Row("Servicio", job));
+            rows.add(new MailTemplates.Row("Cliente", client));
+            if (event.scheduledFor() != null) {
+                rows.add(new MailTemplates.Row("Fecha propuesta", event.scheduledFor().format(DATE_TIME)));
+            }
+            rows.add(new MailTemplates.Row("Detalle", shorten(event.description())));
+            clientRepository.findById(event.professionalClientId()).ifPresent(pro -> safeSend(pro,
+                    "Tienes una nueva solicitud de trabajo", () -> new MailTemplates.Content(
+                            client + " quiere contratarte.",
+                            "Nueva solicitud de trabajo",
+                            pro.getFullName(),
+                            List.of(client + " quiere contratarte. Aceptala o rechazala desde la app."),
+                            rows,
+                            "Ver solicitudes",
+                            portalUrl(),
+                            "Responder rapido mejora tu puntaje de confianza.")));
+        } else if (AppEvents.HireChanged.ACCEPTED.equals(event.change()) && event.clientId() != null) {
+            String pro = StringUtils.hasText(event.professionalName()) ? event.professionalName().trim() : "El profesional";
+            List<MailTemplates.Row> rows = new ArrayList<>();
+            rows.add(new MailTemplates.Row("Servicio", job));
+            rows.add(new MailTemplates.Row("Profesional", pro));
+            if (event.scheduledFor() != null) {
+                rows.add(new MailTemplates.Row("Fecha", event.scheduledFor().format(DATE_TIME)));
+            }
+            if (event.agreedPrice() != null) {
+                rows.add(new MailTemplates.Row("Precio acordado", money(event.agreedPrice())));
+            }
+            if (StringUtils.hasText(event.note())) {
+                rows.add(new MailTemplates.Row("Nota", shorten(event.note())));
+            }
+            clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client,
+                    pro + " acepto tu solicitud", () -> new MailTemplates.Content(
+                            pro + " acepto tu solicitud.",
+                            "Tu solicitud fue aceptada",
+                            client.getFullName(),
+                            List.of(pro + " acepto tu solicitud de trabajo."),
+                            rows,
+                            "Ver mis contrataciones",
+                            portalUrl(),
+                            "Cuando termine el trabajo podras dejarle una resena.")));
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter DATE_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private static String shorten(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text.trim();
+        return t.length() > 200 ? t.substring(0, 200) + "..." : t;
     }
 
     // ================= Helpers =================

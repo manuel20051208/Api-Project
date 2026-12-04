@@ -25,6 +25,13 @@ public class ClientNotificationService {
     public static final String COMPRA_CONFIRMADA = "COMPRA_CONFIRMADA";
     public static final String CUPON_ASIGNADO = "CUPON_ASIGNADO";
     public static final String VENTA_CANCELADA = "VENTA_CANCELADA";
+    // V28: contrataciones de profesionales (las dos partes son clientes)
+    public static final String CONTRATACION_NUEVA = "CONTRATACION_NUEVA";
+    public static final String CONTRATACION_ACEPTADA = "CONTRATACION_ACEPTADA";
+    public static final String CONTRATACION_RECHAZADA = "CONTRATACION_RECHAZADA";
+    public static final String CONTRATACION_COMPLETADA = "CONTRATACION_COMPLETADA";
+    public static final String CONTRATACION_CANCELADA = "CONTRATACION_CANCELADA";
+    public static final String RESENA_RECIBIDA = "RESENA_RECIBIDA";
     static final int MAX_LIMIT = 100;
 
     private final ClientNotificationRepository repository;

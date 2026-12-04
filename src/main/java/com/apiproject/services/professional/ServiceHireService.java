@@ -5,6 +5,10 @@ import com.apiproject.entities.professional.*;
 import com.apiproject.enums.HireStatus;
 import com.apiproject.repositories.professional.*;
 import lombok.RequiredArgsConstructor;
+import com.apiproject.config.CacheConstants;
+import com.apiproject.events.AppEvents;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,6 +32,7 @@ public class ServiceHireService {
     private final ProfessionalOfferingRepository offerings;
     private final ProfessionalProfileService profileService;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public HireDTO create(Long clientId, Long profileId, HireRequestDTO request) {
@@ -57,7 +62,9 @@ public class ServiceHireService {
         hire.setLongitude(request.longitude());
         hire.setScheduledFor(request.scheduledFor());
         hire.setCreatedAt(LocalDateTime.now());
-        return dto(hires.saveAndFlush(hire));
+        HireDTO dto = dto(hires.saveAndFlush(hire));
+        publish(dto, AppEvents.HireChanged.CREATED, profile.getClientId(), null);
+        return dto;
     }
 
     @Transactional(readOnly = true)
@@ -93,9 +100,14 @@ public class ServiceHireService {
             hire.setResponseNote(request.note());
             if (target == HireStatus.ACCEPTED) hire.setAgreedPrice(request.agreedPrice());
         }
-        return dto(hire);
+        HireDTO dto = dto(hire);
+        publish(dto, target == HireStatus.ACCEPTED ? AppEvents.HireChanged.ACCEPTED : AppEvents.HireChanged.REJECTED,
+                clientId, null);
+        return dto;
     }
 
+    /** Completar cambia las estadisticas publicas: se invalida su cache. */
+    @CacheEvict(value = CacheConstants.PROFESSIONAL_PLATFORM_STATS, allEntries = true)
     @Transactional
     public HireDTO complete(Long clientId, Long id) {
         ServiceHire hire = locked(id);
@@ -103,7 +115,9 @@ public class ServiceHireService {
         if (hire.getStatus() != HireStatus.ACCEPTED) throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(HireStatus.COMPLETED);
         hire.setCompletedAt(LocalDateTime.now());
-        return dto(hire);
+        HireDTO dto = dto(hire);
+        publish(dto, AppEvents.HireChanged.COMPLETED, clientId, null);
+        return dto;
     }
 
     @Transactional
@@ -116,9 +130,13 @@ public class ServiceHireService {
         hire.setCancelledBy(professional ? ServiceHire.BY_PROFESSIONAL : ServiceHire.BY_CLIENT);
         hire.setCancelledAt(LocalDateTime.now());
         if (request != null) hire.setResponseNote(request.note());
-        return dto(hire);
+        HireDTO dto = dto(hire);
+        publish(dto, AppEvents.HireChanged.CANCELLED, professionalClientId(hire), null);
+        return dto;
     }
 
+    /** Una resena nueva cambia las estadisticas publicas: se invalida su cache. */
+    @CacheEvict(value = CacheConstants.PROFESSIONAL_PLATFORM_STATS, allEntries = true)
     @Transactional
     public HireReviewDTO review(Long clientId, Long id, HireReviewRequestDTO request) {
         ServiceHire hire = locked(id);
@@ -132,8 +150,11 @@ public class ServiceHireService {
         review.setRating(request.rating().shortValue());
         review.setComment(request.comment());
         review.setCreatedAt(LocalDateTime.now());
-        try { return reviewDto(reviews.saveAndFlush(review)); }
+        HireReviewDTO saved;
+        try { saved = reviewDto(reviews.saveAndFlush(review)); }
         catch (DataIntegrityViolationException ex) { throw new ResponseStatusException(CONFLICT, "Esta contratacion ya tiene reseña", ex); }
+        publish(dto(hire), AppEvents.HireChanged.REVIEWED, professionalClientId(hire), request.rating());
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -160,6 +181,17 @@ public class ServiceHireService {
 
     private void requireProfessional(ServiceHire hire, Long clientId) {
         if (!requireParty(hire, clientId) || hire.getClientId().equals(clientId)) throw new ResponseStatusException(NOT_FOUND, "Contratacion no encontrada");
+    }
+
+    /** Notificaciones y correos: se procesan despues del commit (AppEventNotificationListener / EventMailListener). */
+    private void publish(HireDTO h, String change, Long professionalClientId, Integer rating) {
+        events.publishEvent(new AppEvents.HireChanged(h.id(), change, professionalClientId, h.professionalName(),
+                h.clientId(), h.clientName(), h.serviceTitle(), h.description(), h.scheduledFor(), h.agreedPrice(),
+                h.responseNote(), h.cancelledBy(), rating));
+    }
+
+    private Long professionalClientId(ServiceHire hire) {
+        return profiles.findById(hire.getProfileId()).map(ProfessionalProfile::getClientId).orElse(null);
     }
 
     private HireDTO dto(ServiceHire h) {

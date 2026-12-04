@@ -18,7 +18,8 @@ import org.springframework.util.StringUtils;
 import java.math.RoundingMode;
 
 /**
- * Notificaciones en la app (admin y cliente) para cupones asignados, cancelaciones y resenas.
+ * Notificaciones en la app (admin y cliente) para cupones asignados, cancelaciones, resenas y
+ * contrataciones de profesionales.
  * Solo despues del commit, en su propia transaccion y sin relanzar: un fallo aqui nunca
  * deshace ni convierte en error la operacion que lo disparo.
  */
@@ -83,6 +84,65 @@ public class AppEventNotificationListener {
         } catch (RuntimeException ex) {
             log.error("No se pudo crear la notificacion de la resena del producto {}", event.productId(), ex);
         }
+    }
+
+    /**
+     * Contrataciones de profesionales: avisa a la otra parte de quien hizo el cambio.
+     * CREATED y REVIEWED -> al profesional; ACCEPTED, REJECTED y COMPLETED -> a quien contrato;
+     * CANCELLED -> a la parte que NO cancelo.
+     */
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onHireChanged(AppEvents.HireChanged event) {
+        try {
+            String job = event.serviceTitle() != null ? "\"" + event.serviceTitle() + "\"" : "el trabajo #" + event.hireId();
+            String pro = name(event.professionalName(), "El profesional");
+            String client = name(event.clientName(), "Un cliente");
+            String note = StringUtils.hasText(event.note()) ? ". Nota: " + event.note().trim() : "";
+            switch (event.change()) {
+                case AppEvents.HireChanged.CREATED -> notifyClient(event.professionalClientId(),
+                        ClientNotificationService.CONTRATACION_NUEVA,
+                        "%s quiere contratarte para %s".formatted(client, job)
+                                + (event.scheduledFor() == null ? "" : " el " + event.scheduledFor().format(HIRE_DATE)));
+                case AppEvents.HireChanged.ACCEPTED -> notifyClient(event.clientId(),
+                        ClientNotificationService.CONTRATACION_ACEPTADA,
+                        "%s acepto %s".formatted(pro, job)
+                                + (event.agreedPrice() == null ? "" : ". Precio acordado: $"
+                                + event.agreedPrice().setScale(2, RoundingMode.HALF_UP).toPlainString()) + note);
+                case AppEvents.HireChanged.REJECTED -> notifyClient(event.clientId(),
+                        ClientNotificationService.CONTRATACION_RECHAZADA,
+                        "%s no puede tomar %s".formatted(pro, job) + note);
+                case AppEvents.HireChanged.COMPLETED -> notifyClient(event.clientId(),
+                        ClientNotificationService.CONTRATACION_COMPLETADA,
+                        "%s marco %s como completado. Cuentanos como te fue con una resena".formatted(pro, job));
+                case AppEvents.HireChanged.CANCELLED -> {
+                    boolean byClient = "CLIENT".equals(event.cancelledBy());
+                    notifyClient(byClient ? event.professionalClientId() : event.clientId(),
+                            ClientNotificationService.CONTRATACION_CANCELADA,
+                            "%s cancelo %s".formatted(byClient ? client : pro, job) + note);
+                }
+                case AppEvents.HireChanged.REVIEWED -> notifyClient(event.professionalClientId(),
+                        ClientNotificationService.RESENA_RECIBIDA,
+                        "%s te dejo una resena de %d estrella(s) por %s".formatted(client,
+                                event.rating() == null ? 0 : event.rating(), job));
+                default -> log.warn("Cambio de contratacion desconocido: {}", event.change());
+            }
+        } catch (RuntimeException ex) {
+            log.error("No se pudo crear la notificacion de la contratacion {}", event.hireId(), ex);
+        }
+    }
+
+    private static final java.time.format.DateTimeFormatter HIRE_DATE =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    private void notifyClient(Long clientId, String type, String message) {
+        if (clientId != null) {
+            clientNotificationService.notify(clientId, type, message);
+        }
+    }
+
+    private static String name(String value, String fallback) {
+        return StringUtils.hasText(value) ? value.trim() : fallback;
     }
 
     private static String store(String storeName) {

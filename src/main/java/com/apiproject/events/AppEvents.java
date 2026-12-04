@@ -47,4 +47,32 @@ public final class AppEvents {
             int stars
     ) {
     }
+
+    /**
+     * Cambio en una contratacion de un profesional (V27/V28). change: CREATED, ACCEPTED, REJECTED,
+     * COMPLETED, CANCELLED o REVIEWED. professionalClientId = cuenta CLIENT del profesional;
+     * clientId = quien contrato. cancelledBy: CLIENT | PROFESSIONAL (solo en CANCELLED). rating solo en REVIEWED.
+     */
+    public record HireChanged(
+            Long hireId,
+            String change,
+            Long professionalClientId,
+            String professionalName,
+            Long clientId,
+            String clientName,
+            String serviceTitle,
+            String description,
+            LocalDateTime scheduledFor,
+            BigDecimal agreedPrice,
+            String note,
+            String cancelledBy,
+            Integer rating
+    ) {
+        public static final String CREATED = "CREATED";
+        public static final String ACCEPTED = "ACCEPTED";
+        public static final String REJECTED = "REJECTED";
+        public static final String COMPLETED = "COMPLETED";
+        public static final String CANCELLED = "CANCELLED";
+        public static final String REVIEWED = "REVIEWED";
+    }
 }

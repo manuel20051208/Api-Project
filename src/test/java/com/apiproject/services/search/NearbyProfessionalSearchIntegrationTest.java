@@ -101,9 +101,26 @@ class NearbyProfessionalSearchIntegrationTest {
     }
 
     @Test
+    void sinTexto_listaTodosLosCercanosPorDistanciaYConfianza() {
+        NearbyProfessionalSearchResponseDTO result = service.search(null, -45.0, -130.0, 10.0, null, null, null, null);
+        assertEquals("NEARBY", result.mode());
+        assertNull(result.query());
+        assertEquals(List.of(nearId, farId), result.results().stream().map(r -> r.profileId()).toList());
+        assertTrue(result.results().stream().allMatch(r -> "NEARBY".equals(r.matchedBy())));
+        assertEquals(List.of(nearId, farId, otherId), service.search("  ", -45.0, -130.0, 100.0, null, null, null, null)
+                .results().stream().map(r -> r.profileId()).toList());
+        assertEquals(List.of(otherId), service.search(null, -45.0, -130.0, 100.0, null, "plomeria", null, null)
+                .results().stream().map(r -> r.profileId()).toList());
+        assertEquals(List.of(nearId), service.search(null, -45.0, -130.0, 100.0, 1, null, null, null)
+                .results().stream().map(r -> r.profileId()).toList());
+    }
+
+    @Test
     void endpointPublicoYErroresDeParametros() throws Exception {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).addFilters(security).build();
         assertEquals(200, mvc.perform(get("/api/professionals/nearby").param("q", "aire")
+                .param("lat", "-45").param("lng", "-130")).andReturn().getResponse().getStatus());
+        assertEquals(200, mvc.perform(get("/api/professionals/nearby")
                 .param("lat", "-45").param("lng", "-130")).andReturn().getResponse().getStatus());
         assertEquals(400, mvc.perform(get("/api/professionals/nearby").param("q", "a")
                 .param("lat", "-45").param("lng", "-130")).andReturn().getResponse().getStatus());

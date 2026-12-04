@@ -71,7 +71,8 @@ public class NearbyProfessionalSearchService {
     public NearbyProfessionalSearchResponseDTO search(String q, Double lat, Double lng, Double radiusKm,
                                                        Integer limit, String category, Boolean availableOnly,
                                                        Double minRating) {
-        String query = ProductSearchService.normalizeQuery(q);
+        // q opcional: sin texto se listan todos los cercanos (modo NEARBY), ordenados por distancia y confianza
+        String query = q == null || q.isBlank() ? null : ProductSearchService.normalizeQuery(q);
         StoreLocatorService.validateCoordinates(lat, lng);
         double radius = radiusKm == null ? 10 : radiusKm;
         if (!Double.isFinite(radius) || radius <= 0 || radius > 100)
@@ -92,7 +93,7 @@ public class NearbyProfessionalSearchService {
         List<Candidate> candidates = searchRepository.nearby(lat, lng, radius,
                 Math.max(-90, lat - dLat), Math.min(90, lat + dLat), minLng, maxLng,
                 normalizedCategory, Boolean.TRUE.equals(availableOnly));
-        if (candidates.isEmpty()) return new NearbyProfessionalSearchResponseDTO(query, mode(), List.of());
+        if (candidates.isEmpty()) return new NearbyProfessionalSearchResponseDTO(query, mode(query), List.of());
 
         List<Long> initialIds = candidates.stream().map(Candidate::id).toList();
         Map<Long, Trust> trust = searchRepository.trust(initialIds);
@@ -101,13 +102,22 @@ public class NearbyProfessionalSearchService {
             return minRating == null || stats != null && stats.ratingAverage() != null
                     && stats.ratingAverage() >= minRating;
         }).toList();
-        if (eligible.isEmpty()) return new NearbyProfessionalSearchResponseDTO(query, mode(), List.of());
+        if (eligible.isEmpty()) return new NearbyProfessionalSearchResponseDTO(query, mode(query), List.of());
         List<Long> ids = eligible.stream().map(Candidate::id).toList();
-        List<Long> text = searchRepository.textSearch(query, ids, Math.max(CANDIDATES, max));
-        VectorResult vector = semanticRanking(query, ids, Math.max(CANDIDATES, max));
-        List<RankFusion.Fused> fused = RankFusion.fuse(
-                vector.ids().stream().map(id -> new Key("PROFESSIONAL", id)).toList(),
-                text.stream().map(id -> new Key("PROFESSIONAL", id)).toList(), ids.size());
+        List<RankFusion.Fused> fused;
+        String mode;
+        if (query == null) {
+            // sin texto todos tienen la misma relevancia: deciden distancia, confianza, zona y disponibilidad
+            fused = ids.stream().map(id -> new RankFusion.Fused(new Key("PROFESSIONAL", id), 1.0, "NEARBY")).toList();
+            mode = "NEARBY";
+        } else {
+            List<Long> text = searchRepository.textSearch(query, ids, Math.max(CANDIDATES, max));
+            VectorResult vector = semanticRanking(query, ids, Math.max(CANDIDATES, max));
+            fused = RankFusion.fuse(
+                    vector.ids().stream().map(id -> new Key("PROFESSIONAL", id)).toList(),
+                    text.stream().map(id -> new Key("PROFESSIONAL", id)).toList(), ids.size());
+            mode = vector.used() ? "HYBRID" : "TEXT";
+        }
         Map<Long, Candidate> byId = new HashMap<>();
         eligible.forEach(c -> byId.put(c.id(), c));
         Map<Long, List<com.apiproject.DTOs.Professional.ProfessionalOfferingDTO>> offerings =
@@ -129,7 +139,7 @@ public class NearbyProfessionalSearchService {
                     round4(score), match.matchedBy(), offerings.getOrDefault(candidate.id(), List.of()));
             ranked.add(new Ranked(dto, score, candidate.distanceKm()));
         }
-        return new NearbyProfessionalSearchResponseDTO(query, vector.used() ? "HYBRID" : "TEXT",
+        return new NearbyProfessionalSearchResponseDTO(query, mode,
                 ranked.stream().sorted(Comparator.comparingDouble(Ranked::score).reversed()
                         .thenComparingDouble(Ranked::distance).thenComparing(r -> r.dto().profileId()))
                         .limit(max).map(Ranked::dto).toList());
@@ -141,7 +151,10 @@ public class NearbyProfessionalSearchService {
                 * (withinArea ? 1 : 0.85) * (available ? 1 : 0.9);
     }
 
-    private String mode() { return vectorStatus.semanticEnabled() ? "HYBRID" : "TEXT"; }
+    private String mode(String query) {
+        if (query == null) return "NEARBY";
+        return vectorStatus.semanticEnabled() ? "HYBRID" : "TEXT";
+    }
 
     private VectorResult semanticRanking(String query, List<Long> ids, int k) {
         if (!vectorStatus.semanticEnabled()) return new VectorResult(List.of(), false);

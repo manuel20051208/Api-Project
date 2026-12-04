@@ -117,6 +117,7 @@ public class ProductSearchRepository {
     /**
      * Datos de las tarjetas: una consulta por tipo (no N+1). La imagen es la primera por display_order.
      * description recortada a 200 caracteres. Score/matchedBy los completa el motor.
+     * Tiendas con el modulo TIENDA apagado (V29) no devuelven tarjeta, asi que sus productos no salen.
      */
     public Map<Key, ProductSearchHitDTO> cards(Collection<Key> keys) {
         Map<Key, ProductSearchHitDTO> out = new HashMap<>();
@@ -131,7 +132,7 @@ public class ProductSearchRepository {
                             ORDER BY i.display_order NULLS LAST, i.id LIMIT 1),
                            u.id, u.business_name
                     FROM products p LEFT JOIN users u ON u.id = p.id_users
-                    WHERE p.id = ANY(?)
+                    WHERE p.id = ANY(?) AND COALESCE(u.store_enabled, TRUE)
                     """, newIds, out);
         }
         if (!shIds.isEmpty()) {
@@ -141,7 +142,7 @@ public class ProductSearchRepository {
                             ORDER BY i.display_order NULLS LAST, i.id LIMIT 1),
                            u.id, u.business_name
                     FROM secondhand_product s LEFT JOIN users u ON u.id = s.id_users
-                    WHERE s.id = ANY(?)
+                    WHERE s.id = ANY(?) AND COALESCE(u.store_enabled, TRUE)
                     """, shIds, out);
         }
         return out;

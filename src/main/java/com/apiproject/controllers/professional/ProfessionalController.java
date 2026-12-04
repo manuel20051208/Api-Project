@@ -17,7 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import static org.springframework.http.HttpStatus.CREATED;
 
-@Tag(name = "Profesionales", description = "Perfiles, servicios y confianza de profesionales independientes")
+@Tag(name = "Profesionales", description = "Perfil de servicios del negocio (ADMIN), ficha publica y confianza")
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/professionals")
@@ -25,33 +25,36 @@ public class ProfessionalController {
     private final ProfessionalProfileService profiles;
     private final ServiceHireService hires;
     private final ProfessionalTrustService trust;
+    private final ProfessionalDashboardService dashboard;
 
-    @Operation(summary = "Mi perfil profesional")
+    @Operation(summary = "Perfil de servicios de mi negocio (ADMIN)")
     @GetMapping("/me")
     public ProfessionalProfileDTO mine(@AuthenticationPrincipal AuthenticatedUser user) { return profiles.mine(user.id()); }
 
-    @Operation(summary = "Crear o actualizar mi perfil profesional")
+    @Operation(summary = "Crear o actualizar el perfil de servicios (ADMIN)",
+            description = "Activa el modulo SERVICIOS del negocio. Foto, telefono y direccion son los de la cuenta del admin; "
+                    + "latitude/longitude/address opcionales actualizan la ubicacion del negocio (400 si no tiene ninguna).")
     @PutMapping("/me")
     public ResponseEntity<ProfessionalProfileDTO> upsert(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody ProfessionalProfileRequestDTO body) {
         ProfessionalProfileService.UpsertResult result = profiles.upsert(user.id(), body);
         return ResponseEntity.status(result.created() ? CREATED : org.springframework.http.HttpStatus.OK).body(result.profile());
     }
 
-    @Operation(summary = "Subir la foto de mi perfil profesional",
-            description = "Multipart 'photo' (solo imagenes): se publica en Cloudinary y reemplaza la foto del perfil. "
-                    + "400 si esta vacio o no es imagen, 404 si no hay perfil activo, 413 si supera el tamano maximo.")
+    @Operation(summary = "Subir la foto del negocio desde el perfil de servicios (ADMIN)",
+            description = "Multipart 'photo' (solo imagenes): reemplaza la foto de la cuenta del admin en Cloudinary (la misma de "
+                    + "/api/user/upload-profile). 400 si esta vacio o no es imagen, 404 si no hay perfil activo, 413 si es muy grande.")
     @PatchMapping(value = "/me/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ProfessionalProfileDTO uploadPhoto(@AuthenticationPrincipal AuthenticatedUser user, @RequestPart("photo") MultipartFile photo) {
         return profiles.uploadPhoto(user.id(), photo);
     }
 
-    @Operation(summary = "Desactivar mi perfil profesional")
+    @Operation(summary = "Apagar el modulo SERVICIOS (el perfil queda inactivo, no se borra; 409 si la tienda tambien esta apagada)")
     @DeleteMapping("/me")
     public ResponseEntity<Void> deactivate(@AuthenticationPrincipal AuthenticatedUser user) {
         profiles.deactivate(user.id()); return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Agregar un servicio a mi perfil")
+    @Operation(summary = "Agregar un servicio (mismo catalogo que /api/services)")
     @PostMapping("/me/services")
     public ResponseEntity<ProfessionalOfferingDTO> createOffering(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody ProfessionalOfferingRequestDTO body) {
         return ResponseEntity.status(CREATED).body(profiles.createOffering(user.id(), body));
@@ -67,6 +70,16 @@ public class ProfessionalController {
     @DeleteMapping("/me/services/{id}")
     public ResponseEntity<Void> deactivateOffering(@AuthenticationPrincipal AuthenticatedUser user, @PathVariable Long id) {
         profiles.deactivateOffering(user.id(), id); return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Dashboard de servicios de mi negocio (ADMIN)",
+            description = "from/to yyyy-MM-dd (default: ultimos 30 dias, maximo 366). Contrataciones por estado, ingresos de las "
+                    + "completadas, ticket promedio, confianza, serie diaria y servicios mas contratados.")
+    @GetMapping("/me/dashboard")
+    public ProfessionalDashboardDTO dashboard(@AuthenticationPrincipal AuthenticatedUser user,
+                                              @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+                                              @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return dashboard.dashboard(user.id(), from, to);
     }
 
     @Operation(summary = "Estadisticas publicas de confianza de la plataforma")

@@ -53,10 +53,18 @@ public final class AppEvents {
      * COMPLETED, CANCELLED o REVIEWED. professionalClientId = cuenta CLIENT del profesional;
      * clientId = quien contrato. cancelledBy: CLIENT | PROFESSIONAL (solo en CANCELLED). rating solo en REVIEWED.
      */
+    /**
+     * El admin cambio sus modulos (V29). Se escucha en la misma transaccion (ProfessionalProfileService):
+     * sin servicios su perfil profesional queda inactivo; con servicios vuelve a estar activo.
+     */
+    public record BusinessModulesChanged(Long adminId, boolean servicesEnabled) {
+    }
+
     public record HireChanged(
             Long hireId,
             String change,
-            Long professionalClientId,
+            /** Cuenta ADMIN del profesional (V29). */
+            Long professionalAdminId,
             String professionalName,
             Long clientId,
             String clientName,

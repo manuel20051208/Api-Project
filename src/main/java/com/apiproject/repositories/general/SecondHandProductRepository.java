@@ -39,14 +39,14 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
                          ORDER BY si.display_order
                          LIMIT 1
                      ) i ON true
-            WHERE p.active = TRUE
+            WHERE p.active = TRUE AND u.store_enabled
               AND (:category IS NULL OR LOWER(p.category) = LOWER(:category))
               AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')
             ORDER BY p.id DESC
             """, countQuery = """
             SELECT COUNT(*) FROM secondhand_product p
                      JOIN users u ON u.id = p.id_users
-            WHERE p.active = TRUE
+            WHERE p.active = TRUE AND u.store_enabled
               AND EXISTS (SELECT 1 FROM secondhand_product_images si WHERE si.product_id = p.id AND si.url IS NOT NULL)
               AND (:category IS NULL OR LOWER(p.category) = LOWER(:category))
               AND (:search IS NULL OR LOWER(p.name) LIKE '%' || LOWER(:search) || '%')

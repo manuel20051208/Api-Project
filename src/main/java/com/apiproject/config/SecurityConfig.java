@@ -120,9 +120,9 @@ public class SecurityConfig {
                                         "/api/search/products",
                                         "/api/search/nearby"
                                 ).permitAll()
-                                // ===== Profesionales (personas que se contratan) y contrataciones =====
-                                // "Mi perfil" exige CLIENT (va antes que el GET publico /api/professionals/*)
-                                .requestMatchers("/api/professionals/me", "/api/professionals/me/**").hasRole("CLIENT")
+                                // ===== Servicios profesionales (V29: los ofrece el ADMIN) y contrataciones =====
+                                // Perfil de servicios del negocio: ADMIN (va antes que el GET publico /api/professionals/*)
+                                .requestMatchers("/api/professionals/me", "/api/professionals/me/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.GET,
                                         "/api/professionals/nearby", // "arreglar aire" -> tecnicos cercanos
                                         "/api/professionals/stats",  // confianza global del modulo
@@ -130,6 +130,16 @@ public class SecurityConfig {
                                         "/api/professionals/*/reviews",
                                         "/api/professionals/*/trust"
                                 ).permitAll()
+                                // Lado profesional de una contratacion: ADMIN
+                                .requestMatchers(HttpMethod.GET, "/api/hires/incoming").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/hires/*/accept", "/api/hires/*/reject",
+                                        "/api/hires/*/complete").hasRole("ADMIN")
+                                // /my es del CLIENT (va antes que /api/hires/*, que tambien la cubriria)
+                                .requestMatchers(HttpMethod.GET, "/api/hires/my").hasRole("CLIENT")
+                                // Las dos partes: el detalle y cancelar (el servicio valida que sea parte por tipo de cuenta)
+                                .requestMatchers(HttpMethod.GET, "/api/hires/*").hasAnyRole("CLIENT", "ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/hires/*/cancel").hasAnyRole("CLIENT", "ADMIN")
+                                // Contratar, mis contrataciones y reseñar: CLIENT
                                 .requestMatchers("/api/professionals/**", "/api/hires/**").hasRole("CLIENT")
                                 // Reindexar embeddings de su catalogo: solo la tienda
                                 .requestMatchers(HttpMethod.POST, "/api/search/reindex").hasRole("ADMIN")

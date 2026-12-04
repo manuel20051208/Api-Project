@@ -9,7 +9,8 @@ public record ServiceResponseDTO(
         String nameOfService,
         BigDecimal valueOfService,
         String descriptionOfService,
-        Long userAdminId
+        Long userAdminId,
+        String priceUnit
 ) {
     public static ServiceResponseDTO fromEntity(ServiceOffered serviceOffered) {
         return new ServiceResponseDTO(
@@ -17,7 +18,8 @@ public record ServiceResponseDTO(
                 serviceOffered.getNameOfService(),
                 serviceOffered.getValueOfService(),
                 serviceOffered.getDescriptionOfService(),
-                serviceOffered.getUserAdmin() != null ? serviceOffered.getUserAdmin().getId() : null
+                serviceOffered.getUserAdmin() != null ? serviceOffered.getUserAdmin().getId() : null,
+                serviceOffered.getPriceUnit()
         );
     }
 }

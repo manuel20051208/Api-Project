@@ -8,6 +8,9 @@ import com.apiproject.entities.admin.ServiceOffered;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.ServiceOfferedRepository;
 import com.apiproject.repositories.admin.UserRepository;
+import com.apiproject.events.ProfessionalContentChangedEvent;
+import com.apiproject.repositories.professional.ProfessionalProfileRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +26,8 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 public class ServiceOfferedService {
     private final ServiceOfferedRepository serviceOfferedRepository;
     private final UserRepository userRepository;
+    private final ProfessionalProfileRepository professionalProfiles;
+    private final ApplicationEventPublisher events;
 
     @Transactional
     public ServiceResponseDTO create(ServiceRequestDTO request, Long adminId) {
@@ -30,7 +35,9 @@ public class ServiceOfferedService {
         ServiceOffered service = new ServiceOffered();
         applyFields(service, request);
         service.setUserAdmin(userRepository.getReferenceById(adminId));
-        return ServiceResponseDTO.fromEntity(serviceOfferedRepository.save(service));
+        ServiceResponseDTO saved = ServiceResponseDTO.fromEntity(serviceOfferedRepository.save(service));
+        profileChanged(adminId);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -53,14 +60,22 @@ public class ServiceOfferedService {
 
         ServiceOffered service = serviceOfferedRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Service not found: " + id));
+        if (!service.isActive()) throw new ResourceNotFoundException("Service not found: " + id);
         applyFields(service, request);
-        return ServiceResponseDTO.fromEntity(serviceOfferedRepository.save(service));
+        ServiceResponseDTO saved = ServiceResponseDTO.fromEntity(serviceOfferedRepository.save(service));
+        profileChanged(adminId);
+        return saved;
     }
 
+    /**
+     * Baja suave (V29): el servicio sale del catalogo y del perfil profesional, pero las contrataciones
+     * que lo usaron conservan la referencia.
+     */
     @Transactional
     public void delete(Long id, Long adminId) {
         requireOwner(id, adminId);
-        serviceOfferedRepository.deleteById(id);
+        serviceOfferedRepository.findById(id).ifPresent(service -> service.setActive(false));
+        profileChanged(adminId);
     }
 
     // ================= Helpers =================
@@ -69,6 +84,14 @@ public class ServiceOfferedService {
         service.setNameOfService(request.nameOfService());
         service.setValueOfService(request.valueOfService().setScale(2, java.math.RoundingMode.HALF_UP));
         service.setDescriptionOfService(request.descriptionOfService());
+        service.setPriceUnit(request.priceUnit() == null || request.priceUnit().isBlank()
+                ? ServiceOffered.UNIT_JOB : request.priceUnit().trim().toUpperCase(java.util.Locale.ROOT));
+    }
+
+    /** El texto de los servicios entra en el embedding del perfil profesional del admin. */
+    private void profileChanged(Long adminId) {
+        professionalProfiles.findByAdminId(adminId)
+                .ifPresent(profile -> events.publishEvent(new ProfessionalContentChangedEvent(profile.getId())));
     }
 
     private void validateRequest(ServiceRequestDTO request) {
@@ -79,8 +102,12 @@ public class ServiceOfferedService {
             throw new ResponseStatusException(BAD_REQUEST,
                     "nameOfService, valueOfService y descriptionOfService son obligatorios");
         }
-        if (request.nameOfService().length() > 40 || request.descriptionOfService().length() > 255) {
+        if (request.nameOfService().length() > 80 || request.descriptionOfService().length() > 500) {
             throw new ResponseStatusException(BAD_REQUEST, "Longitud excedida en nameOfService o descriptionOfService");
+        }
+        if (request.priceUnit() != null && !request.priceUnit().isBlank()
+                && !request.priceUnit().trim().toUpperCase(java.util.Locale.ROOT).matches("HOUR|JOB|VISIT")) {
+            throw new ResponseStatusException(BAD_REQUEST, "priceUnit debe ser HOUR, JOB o VISIT");
         }
     }
 

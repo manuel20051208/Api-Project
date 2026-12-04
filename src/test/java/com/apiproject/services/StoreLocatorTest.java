@@ -41,6 +41,7 @@ class StoreLocatorTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private StoreLocatorService storeLocatorService;
     @Autowired private UserService userService;
+    @Autowired private com.apiproject.repositories.general.ProductRepository productRepository;
     @Autowired private WebApplicationContext context;
     @Autowired @Qualifier("springSecurityFilterChain") private Filter springSecurityFilterChain;
     @Autowired private JwtService jwtService;
@@ -67,6 +68,18 @@ class StoreLocatorTest {
                 INSERT INTO users (email, password, business_name, latitude, longitude, store_address)
                 VALUES (?, 'x', ?, ?, ?, 'Calle falsa 123') RETURNING id
                 """, Long.class, email, name, lat, lng);
+    }
+
+    @Test
+    void tiendaApagada_noSaleEnElMapaNiEnElCatalogo() {
+        // V29: el admin solo tiene SERVICIOS -> su tienda y productos no se muestran
+        jdbc.update("UPDATE users SET store_enabled = FALSE, services_enabled = TRUE WHERE id = ?", storeA);
+        assertEquals(List.of(storeB), storeLocatorService.findNearby(LAT, LNG, null, null).stream()
+                .map(NearbyStoreDTO::adminId).toList());
+        Long p1 = jdbc.queryForObject("SELECT id FROM products WHERE id_users = ? AND name = 'P1'", Long.class, storeA);
+        assertFalse(productRepository.findActiveProductIds(org.springframework.data.domain.Pageable.unpaged()).getContent().contains(p1));
+        jdbc.update("UPDATE users SET store_enabled = TRUE WHERE id = ?", storeA);
+        assertTrue(productRepository.findActiveProductIds(org.springframework.data.domain.Pageable.unpaged()).getContent().contains(p1));
     }
 
     @Test

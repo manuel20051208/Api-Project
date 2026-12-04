@@ -40,7 +40,7 @@ public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
                        (SELECT COUNT(*) FROM products p WHERE p.id_users = u.id AND p.active)
                      + (SELECT COUNT(*) FROM secondhand_product sp WHERE sp.id_users = u.id AND sp.active) AS active_products
                 FROM users u
-                WHERE u.latitude IS NOT NULL
+                WHERE u.latitude IS NOT NULL AND u.store_enabled
                   AND u.latitude  BETWEEN :minLat AND :maxLat
                   AND u.longitude BETWEEN :minLng AND :maxLng
             ) t
@@ -77,7 +77,7 @@ public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
                  + (SELECT COUNT(*) FROM secondhand_product sp WHERE sp.id_users = u.id AND sp.active) AS active_products
             FROM users u
             WHERE u.id IN (:ids)
-              AND u.latitude IS NOT NULL
+              AND u.latitude IS NOT NULL AND u.store_enabled
               AND u.longitude IS NOT NULL
             ORDER BY distance_km, u.id
             """, nativeQuery = true)

@@ -10,6 +10,7 @@ import com.apiproject.services.auth.mail.BrandedMailer;
 import com.apiproject.services.auth.mail.MailTemplates;
 import com.apiproject.services.professional.ProfessionalProfileService;
 import com.apiproject.services.professional.ServiceHireService;
+import com.apiproject.services.professional.ServiceHireService.Party;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,8 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 /**
- * V28: notificaciones (y correos) de contrataciones de profesionales. Sin @Transactional: los
+ * V28/V29: notificaciones (y correos) de contrataciones. El profesional es un ADMIN: sus avisos van a
+ * notifications (/api/notification); los del cliente a client_notifications. Sin @Transactional: los
  * listeners corren despues del commit, asi que los datos se guardan de verdad y se borran al final.
  */
 @SpringBootTest
@@ -49,24 +51,30 @@ class HireNotificationsFlowTest {
     @BeforeEach
     void seed() {
         cleanup();
-        pro = jdbc.queryForObject("INSERT INTO clients (full_name, email, password, email_verified) "
-                + "VALUES ('Pedro Tecnico', ?, 'x', TRUE) RETURNING id", Long.class, PRO_EMAIL);
+        pro = jdbc.queryForObject("INSERT INTO users (full_name, email, password, email_verified, business_name, "
+                + "latitude, longitude) VALUES ('Pedro Tecnico', ?, 'x', TRUE, 'Pedro Aires', -45, -130) RETURNING id",
+                Long.class, PRO_EMAIL);
         client = jdbc.queryForObject("INSERT INTO clients (full_name, email, password, email_verified) "
                 + "VALUES ('Ana Cliente', ?, 'x', TRUE) RETURNING id", Long.class, CLIENT_EMAIL);
         profileId = profiles.upsert(pro, new ProfessionalProfileRequestDTO("Pedro", "Tecnico de aires", null,
-                "REFRIGERACION", List.of("aires"), 3, null, null, null, null,
-                new BigDecimal("-45"), new BigDecimal("-130"), null, null)).profile().id();
+                "REFRIGERACION", List.of("aires"), 3, null, null, null, null, null, null)).profile().id();
     }
 
     @AfterEach
     void cleanup() {
-        // cascade: perfil, contrataciones, resenas y client_notifications
-        jdbc.update("DELETE FROM clients WHERE email IN (?, ?)", PRO_EMAIL, CLIENT_EMAIL);
+        // cascade: perfil, contrataciones, resenas y notificaciones (del admin y del cliente)
+        jdbc.update("DELETE FROM users WHERE email = ?", PRO_EMAIL);
+        jdbc.update("DELETE FROM clients WHERE email = ?", CLIENT_EMAIL);
     }
 
     private List<String> messages(long clientId, String type) {
         return jdbc.queryForList("SELECT message FROM client_notifications WHERE client_id = ? AND type = ?",
                 String.class, clientId, type);
+    }
+
+    private List<String> adminMessages(long adminId, String type) {
+        return jdbc.queryForList("SELECT message FROM notifications WHERE admin_id = ? AND type = ?",
+                String.class, adminId, type);
     }
 
     private HireDTO hire() {
@@ -78,8 +86,8 @@ class HireNotificationsFlowTest {
     void solicitudNueva_avisaAlProfesional_conCorreo() {
         hire();
 
-        assertEquals(1, messages(pro, "CONTRATACION_NUEVA").size());
-        assertTrue(messages(pro, "CONTRATACION_NUEVA").getFirst().startsWith("Ana Cliente quiere contratarte"));
+        assertEquals(1, adminMessages(pro, "CONTRATACION_NUEVA").size());
+        assertTrue(adminMessages(pro, "CONTRATACION_NUEVA").getFirst().startsWith("Ana Cliente quiere contratarte"));
         assertTrue(messages(client, "CONTRATACION_NUEVA").isEmpty());
         ArgumentCaptor<MailTemplates.Content> content = ArgumentCaptor.forClass(MailTemplates.Content.class);
         verify(mailer, timeout(5000)).send(eq(PRO_EMAIL), contains("solicitud"), content.capture());
@@ -97,7 +105,7 @@ class HireNotificationsFlowTest {
         assertEquals(1, messages(client, "CONTRATACION_COMPLETADA").size());
 
         hires.review(client, h.id(), new HireReviewRequestDTO(5, "Excelente"));
-        assertTrue(messages(pro, "RESENA_RECIBIDA").getFirst().contains("5 estrella"));
+        assertTrue(adminMessages(pro, "RESENA_RECIBIDA").getFirst().contains("5 estrella"));
     }
 
     @Test
@@ -113,13 +121,14 @@ class HireNotificationsFlowTest {
     @Test
     void cancelar_avisaSoloALaOtraParte() {
         HireDTO byClient = hire();
-        hires.cancel(client, byClient.id(), null);
-        assertEquals(1, messages(pro, "CONTRATACION_CANCELADA").size());
+        hires.cancel(Party.client(client), byClient.id(), null);
+        assertEquals(1, adminMessages(pro, "CONTRATACION_CANCELADA").size());
         assertTrue(messages(client, "CONTRATACION_CANCELADA").isEmpty());
 
         HireDTO byPro = hire();
-        hires.cancel(pro, byPro.id(), null);
+        hires.cancel(Party.admin(pro), byPro.id(), null);
         assertEquals(1, messages(client, "CONTRATACION_CANCELADA").size());
+        assertEquals(1, adminMessages(pro, "CONTRATACION_CANCELADA").size());
         assertTrue(messages(client, "CONTRATACION_CANCELADA").getFirst().startsWith("Pedro cancelo"));
     }
 }

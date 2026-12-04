@@ -75,6 +75,17 @@ public class UserController {
         return userService.updateLocation(authenticatedUser.id(), request);
     }
 
+    @Operation(summary = "Modulos del negocio: tienda y/o servicios",
+            description = "Body { storeEnabled, servicesEnabled } (los dos obligatorios, al menos uno true; si no 400). "
+                    + "Sin tienda, los productos no salen en el catalogo, el mapa ni el buscador. Sin servicios, el perfil "
+                    + "profesional queda inactivo (no se borra). Devuelve el perfil del admin.")
+    @PatchMapping("/business-modules")
+    public UserResponseDTO updateBusinessModules(
+            @RequestBody com.apiproject.DTOs.Admin.BusinessModulesRequestDTO request,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
+        return userService.updateBusinessModules(authenticatedUser.id(), request);
+    }
+
     @Operation(summary = "Quitar la ubicacion de la tienda", description = "La tienda deja de salir en /api/stores/nearby.")
     @DeleteMapping("/location")
     public UserResponseDTO clearLocation(@AuthenticationPrincipal AuthenticatedUser authenticatedUser) {

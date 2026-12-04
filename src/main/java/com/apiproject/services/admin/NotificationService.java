@@ -37,6 +37,10 @@ public class NotificationService {
     public static final String RESENA_NUEVA = "RESENA_NUEVA";
     public static final String VENTA_CANCELADA = "VENTA_CANCELADA";
     public static final String CUPON_POR_VENCER = "CUPON_POR_VENCER";
+    /** Contrataciones del perfil de servicios del negocio (V29). */
+    public static final String CONTRATACION_NUEVA = "CONTRATACION_NUEVA";
+    public static final String CONTRATACION_CANCELADA = "CONTRATACION_CANCELADA";
+    public static final String RESENA_RECIBIDA = "RESENA_RECIBIDA";
     /** Dias de anticipacion del aviso de cupon por vencer. */
     public static final int COUPON_EXPIRY_NOTICE_DAYS = 3;
 

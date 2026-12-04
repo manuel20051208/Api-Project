@@ -87,16 +87,18 @@ class ProfessionalSemanticSearchTest {
 
     @AfterEach
     void cleanup() {
-        jdbc.update("DELETE FROM clients WHERE email LIKE ?", "%-" + TAG + "@test.local"); // cascade: perfiles y vectores
+        jdbc.update("DELETE FROM users WHERE email LIKE ?", "%-" + TAG + "@test.local"); // cascade: perfiles y vectores
     }
 
     private long profile(String owner, String headline, String category, String bio) {
-        long clientId = jdbc.queryForObject("INSERT INTO clients (full_name, email, password) VALUES (?, ?, 'x') RETURNING id",
-                Long.class, owner, owner + "-" + TAG + "@test.local");
+        long adminId = jdbc.queryForObject("""
+                INSERT INTO users (full_name, email, password, latitude, longitude, store_enabled, services_enabled)
+                VALUES (?, ?, 'x', -46.0, -131.0, FALSE, TRUE) RETURNING id
+                """, Long.class, owner, owner + "-" + TAG + "@test.local");
         return jdbc.queryForObject("""
-                INSERT INTO professional_profiles (client_id, display_name, headline, category, bio, latitude, longitude)
-                VALUES (?, ?, ?, ?, ?, -46.0, -131.0) RETURNING id
-                """, Long.class, clientId, owner, headline, category, bio);
+                INSERT INTO professional_profiles (admin_id, display_name, headline, category, bio)
+                VALUES (?, ?, ?, ?, ?) RETURNING id
+                """, Long.class, adminId, owner, headline, category, bio);
     }
 
     @Test

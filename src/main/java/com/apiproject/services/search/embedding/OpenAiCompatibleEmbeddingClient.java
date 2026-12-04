@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -141,15 +142,37 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
                     .body(EmbeddingResponse.class);
         } catch (RestClientException ex) {
             // sin el cuerpo de la respuesta: algunos proveedores repiten ahi parte del request
-            throw new EmbeddingUnavailableException("El proveedor de embeddings fallo: " + ex.getClass().getSimpleName(), ex);
+            throw new EmbeddingUnavailableException("El proveedor de embeddings fallo: " + describe(ex), ex);
         }
         if (body == null || body.data() == null || body.data().size() != inputs.size()) {
             throw new EmbeddingUnavailableException("Respuesta de embeddings incompleta");
         }
         return body.data().stream()
-                .sorted(Comparator.comparingInt(EmbeddingData::index))
+                .sorted(Comparator.comparingInt(EmbeddingData::position))
                 .map(d -> toUnitVector(d.embedding()))
                 .toList();
+    }
+
+    /**
+     * Causa legible para el log SIN el cuerpo de la respuesta: status HTTP si lo hubo, si no la clase y
+     * el mensaje de la causa mas profunda (p.ej. el error de Jackson al leer el JSON).
+     */
+    static String describe(RestClientException ex) {
+        if (ex instanceof RestClientResponseException http) {
+            return "HTTP " + http.getStatusCode().value();
+        }
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        if (root == ex) {
+            return ex.getClass().getSimpleName();
+        }
+        String msg = root.getMessage() == null ? "" : root.getMessage().lines().findFirst().orElse("");
+        if (msg.length() > 200) {
+            msg = msg.substring(0, 200);
+        }
+        return ex.getClass().getSimpleName() + " (" + root.getClass().getSimpleName() + ": " + msg + ")";
     }
 
     private float[] toUnitVector(List<Double> values) {
@@ -179,6 +202,13 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
     record EmbeddingResponse(List<EmbeddingData> data) {
     }
 
-    record EmbeddingData(int index, List<Double> embedding) {
+    /**
+     * index es Integer: Gemini omite "index" cuando vale 0 (protobuf no serializa el valor por defecto)
+     * y con Jackson 3 un int ausente falla (FAIL_ON_NULL_FOR_PRIMITIVES), lo que tumbaba todo el lote.
+     */
+    record EmbeddingData(Integer index, List<Double> embedding) {
+        int position() {
+            return index == null ? 0 : index;
+        }
     }
 }

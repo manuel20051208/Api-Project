@@ -66,6 +66,28 @@ class OpenAiCompatibleEmbeddingClientTest {
         assertArrayEquals(new float[]{0, 0, 1}, out.get(2));
     }
 
+    /**
+     * Gemini (endpoint OpenAI-compatible) omite "index" cuando vale 0 (protobuf no serializa el valor
+     * por defecto). Con Jackson 3 un primitivo ausente fallaba (FAIL_ON_NULL_FOR_PRIMITIVES) y en
+     * produccion todo el reindexado moria con "El proveedor de embeddings fallo: RestClientException".
+     */
+    @Test
+    void embedDocuments_aceptaIndexAusenteComoCero_formatoGemini() {
+        server.expect(once(), requestTo("http://emb.test/v1/embeddings"))
+                .andRespond(withSuccess("""
+                        {"object":"list","data":[
+                          {"object":"embedding","embedding":[2,0,0]},
+                          {"object":"embedding","embedding":[0,3,4],"index":1}],
+                         "model":"gemini-embedding-001"}
+                        """, MediaType.APPLICATION_JSON));
+
+        List<float[]> out = client(8).embedDocuments(List.of("uno", "dos"));
+
+        server.verify();
+        assertArrayEquals(new float[]{1, 0, 0}, out.get(0));
+        assertArrayEquals(new float[]{0, 0.6f, 0.8f}, out.get(1), 1e-6f);
+    }
+
     @Test
     void embedQuery_usaElPrefijoDeConsulta() {
         server.expect(requestTo("http://emb.test/v1/embeddings"))

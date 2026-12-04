@@ -9,9 +9,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import static org.springframework.http.HttpStatus.CREATED;
 
@@ -33,6 +35,14 @@ public class ProfessionalController {
     public ResponseEntity<ProfessionalProfileDTO> upsert(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody ProfessionalProfileRequestDTO body) {
         ProfessionalProfileService.UpsertResult result = profiles.upsert(user.id(), body);
         return ResponseEntity.status(result.created() ? CREATED : org.springframework.http.HttpStatus.OK).body(result.profile());
+    }
+
+    @Operation(summary = "Subir la foto de mi perfil profesional",
+            description = "Multipart 'photo' (solo imagenes): se publica en Cloudinary y reemplaza la foto del perfil. "
+                    + "400 si esta vacio o no es imagen, 404 si no hay perfil activo, 413 si supera el tamano maximo.")
+    @PatchMapping(value = "/me/photo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ProfessionalProfileDTO uploadPhoto(@AuthenticationPrincipal AuthenticatedUser user, @RequestPart("photo") MultipartFile photo) {
+        return profiles.uploadPhoto(user.id(), photo);
     }
 
     @Operation(summary = "Desactivar mi perfil profesional")

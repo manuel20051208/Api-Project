@@ -8,6 +8,8 @@
 -- Logins (contrasena demo1234, correos ya verificados):
 --   tiendas: deportes@demo.local, cocina@demo.local, ferreteria@demo.local, tecno@demo.local, moda@demo.local
 --   cliente: cliente@demo.local
+--   profesionales (tambien son clientes): plomero@, electricista@, profe-mate@, ingles@, cuidadora@,
+--     paseador@, pintor@, fotografa@, entrenador@, tecnico-pc@ (todos @demo.local)
 -- Imagenes: picsum.photos (foto aleatoria pero fija por "seed"; no corresponde al producto).
 -- =====================================================================
 
@@ -120,9 +122,118 @@ SELECT 'demo-sh-' || ins.id || '.jpg',
        0, ins.id, ins.id_users
 FROM ins JOIN demo_sh s ON s.name = ins.name;
 
+-- ---------- profesionales (cliente con perfil profesional) + servicios + resenas verificadas ----------
+-- (cuenta, nombre, titular, bio, categoria, habilidades, anios, tarifa/hora, lat, lng, radio km, disponible)
+CREATE TEMP TABLE demo_pros (email TEXT, name TEXT, headline TEXT, bio TEXT, category TEXT, skills TEXT,
+                             years SMALLINT, rate NUMERIC, lat NUMERIC, lng NUMERIC, radius NUMERIC, available BOOLEAN);
+INSERT INTO demo_pros VALUES
+ ('plomero@demo.local', 'Jorge Mendoza', 'Plomero: fugas, destapes e instalaciones',
+  'Arreglo fugas de agua, destapo canerias y lavaplatos, instalo sanitarios, duchas y calentadores. Atiendo urgencias el mismo dia.',
+  'Hogar', 'plomeria, fugas, destapes, sanitarios, calentadores', 12, 45000, 10.996000, -74.803000, 12, TRUE),
+ ('electricista@demo.local', 'Ricardo Pacheco', 'Electricista certificado RETIE',
+  'Instalaciones electricas residenciales, tomas, breakers, lamparas y ventiladores de techo. Reviso cortos y bajones de luz.',
+  'Hogar', 'electricidad, cableado, tomas, breakers, ventiladores', 15, 50000, 11.010000, -74.820000, 15, TRUE),
+ ('profe-mate@demo.local', 'Valentina Rojas', 'Clases de matematicas y fisica para colegio y universidad',
+  'Licenciada en matematicas. Preparo para el ICFES, parciales de calculo y algebra. Clases presenciales o a domicilio.',
+  'Educacion', 'matematicas, calculo, fisica, ICFES, tutorias', 6, 40000, 11.001000, -74.812000, 8, TRUE),
+ ('ingles@demo.local', 'Daniel Castro', 'Profesor de ingles conversacional',
+  'Clases de ingles para ninos y adultos, enfocadas en conversacion, entrevistas de trabajo y examenes como el IELTS.',
+  'Educacion', 'ingles, idiomas, conversacion, IELTS', 4, 35000, 10.985000, -74.795000, 10, FALSE),
+ ('cuidadora@demo.local', 'Marta Ospina', 'Cuidado de adultos mayores y ninos',
+  'Enfermera auxiliar. Acompano adultos mayores, administro medicamentos y cuido ninos por horas o turnos de noche.',
+  'Cuidado', 'enfermeria, adulto mayor, ninera, primeros auxilios', 10, 20000, 11.015000, -74.830000, 10, TRUE),
+ ('paseador@demo.local', 'Felipe Navarro', 'Paseo y cuidado de perros',
+  'Saco a pasear a tu perro en grupos pequenos, lo cuido en casa cuando viajas y le doy sus comidas.',
+  'Mascotas', 'paseo de perros, cuidado de mascotas, guarderia', 3, 15000, 10.999000, -74.808000, 5, TRUE),
+ ('pintor@demo.local', 'Hector Villa', 'Pintura de casas y apartamentos',
+  'Pinto interiores y fachadas, resano paredes, quito humedad y aplico estuco. Dejo todo limpio al terminar.',
+  'Hogar', 'pintura, estuco, resane, impermeabilizacion', 20, 30000, 10.990000, -74.798000, 20, TRUE),
+ ('fotografa@demo.local', 'Natalia Pineda', 'Fotografia de eventos y retratos',
+  'Fotografo bodas, quince anos, grados y sesiones de producto para emprendimientos. Entrego las fotos editadas.',
+  'Eventos', 'fotografia, bodas, retratos, edicion', 8, 80000, 11.020000, -74.825000, 25, TRUE),
+ ('entrenador@demo.local', 'Kevin Arrieta', 'Entrenador personal a domicilio',
+  'Rutinas para bajar de peso y ganar masa muscular, en tu casa o en el parque. Incluye plan de alimentacion basico.',
+  'Deporte', 'entrenamiento, fitness, perder peso, funcional', 5, 45000, 11.003000, -74.810000, 10, TRUE),
+ ('tecnico-pc@demo.local', 'Andrea Barrios', 'Reparacion de computadores y celulares',
+  'Formateo, quito virus, cambio pantallas y baterias, instalo programas y recupero archivos. Servicio a domicilio.',
+  'Tecnologia', 'reparacion de computadores, celulares, formateo, redes wifi', 7, 40000, 10.979000, -74.787000, 15, TRUE);
+
+INSERT INTO clients (full_name, email, password, phone, address, email_verified)
+SELECT name, email, crypt('demo1234', gen_salt('bf', 10)), 3005550000 + row_number() OVER (ORDER BY email),
+       'Barranquilla', TRUE
+FROM demo_pros;
+
+INSERT INTO professional_profiles (client_id, display_name, headline, bio, category, skills, years_experience,
+                                   hourly_rate, photo, phone, address, latitude, longitude, service_radius_km, available)
+SELECT c.id, p.name, p.headline, p.bio, p.category, p.skills, p.years, p.rate,
+       'https://picsum.photos/seed/' || split_part(p.email, '@', 1) || '/400/400',
+       c.phone::TEXT, 'Barranquilla', p.lat, p.lng, p.radius, p.available
+FROM demo_pros p JOIN clients c ON c.email = p.email;
+
+-- (cuenta, titulo, descripcion, precio desde, unidad)
+INSERT INTO professional_services (profile_id, title, description, price_from, price_unit)
+SELECT pp.id, s.title, s.description, s.price, s.unit
+FROM (VALUES
+ ('plomero@demo.local', 'Destape de canerias', 'Lavaplatos, sanitarios y desagues', 60000, 'JOB'),
+ ('plomero@demo.local', 'Arreglo de fugas', 'Llaves, tuberias y tanques', 50000, 'VISIT'),
+ ('electricista@demo.local', 'Instalacion de ventilador de techo', 'Incluye soporte y conexion', 70000, 'JOB'),
+ ('electricista@demo.local', 'Revision electrica', 'Diagnostico de cortos y bajones', 50000, 'VISIT'),
+ ('profe-mate@demo.local', 'Clase de calculo', 'Limites, derivadas e integrales', 40000, 'HOUR'),
+ ('profe-mate@demo.local', 'Preparacion ICFES', 'Matematicas y ciencias', 45000, 'HOUR'),
+ ('ingles@demo.local', 'Clase de ingles', 'Conversacion para adultos', 35000, 'HOUR'),
+ ('cuidadora@demo.local', 'Turno de noche', 'Acompanamiento de adulto mayor (12 h)', 120000, 'JOB'),
+ ('paseador@demo.local', 'Paseo de 1 hora', 'En grupo de maximo 4 perros', 15000, 'HOUR'),
+ ('pintor@demo.local', 'Pintura de habitacion', 'Hasta 12 m2, pintura no incluida', 180000, 'JOB'),
+ ('fotografa@demo.local', 'Cubrimiento de evento', '4 horas, 150 fotos editadas', 600000, 'JOB'),
+ ('entrenador@demo.local', 'Sesion de entrenamiento', 'Funcional en casa o parque', 45000, 'HOUR'),
+ ('tecnico-pc@demo.local', 'Formateo e instalacion', 'Windows, drivers y programas basicos', 80000, 'JOB'),
+ ('tecnico-pc@demo.local', 'Cambio de pantalla de celular', 'Repuesto aparte', 50000, 'JOB')
+) AS s(email, title, description, price, unit)
+JOIN clients c ON c.email = s.email
+JOIN professional_profiles pp ON pp.client_id = c.id;
+
+-- contrataciones COMPLETADAS de cliente@demo.local con su resena (asi salen las estadisticas de confianza)
+CREATE TEMP TABLE demo_reviews (email TEXT, rating SMALLINT, comment TEXT, days_ago INT);
+INSERT INTO demo_reviews VALUES
+ ('plomero@demo.local', 5, 'Llego en una hora y dejo el lavaplatos funcionando.', 20),
+ ('plomero@demo.local', 5, 'Muy cumplido y cobro lo acordado.', 6),
+ ('electricista@demo.local', 4, 'Buen trabajo, se demoro un poco en llegar.', 15),
+ ('profe-mate@demo.local', 5, 'Explica muy claro, pase el parcial de calculo.', 30),
+ ('profe-mate@demo.local', 4, 'Buena profe, puntual.', 9),
+ ('pintor@demo.local', 3, 'Quedo bien pero dejo manchas en el piso.', 40),
+ ('fotografa@demo.local', 5, 'Las fotos del grado quedaron hermosas.', 12),
+ ('tecnico-pc@demo.local', 4, 'Me recupero los archivos del portatil.', 3);
+
+WITH hires AS (
+    INSERT INTO service_hires (profile_id, client_id, description, address, agreed_price, status,
+                               created_at, responded_at, completed_at)
+    SELECT pp.id, cli.id, 'Servicio de prueba #' || r.days_ago, 'Calle 84 #50-10, Barranquilla',
+           COALESCE(pp.hourly_rate, 50000), 'COMPLETED',
+           now() - make_interval(days => r.days_ago + 2), now() - make_interval(days => r.days_ago + 1),
+           now() - make_interval(days => r.days_ago)
+    FROM demo_reviews r
+    JOIN clients pc ON pc.email = r.email
+    JOIN professional_profiles pp ON pp.client_id = pc.id
+    CROSS JOIN (SELECT id FROM clients WHERE email = 'cliente@demo.local') cli
+    RETURNING id, profile_id, client_id, completed_at
+)
+INSERT INTO service_hire_reviews (hire_id, profile_id, client_id, rating, comment, created_at)
+SELECT h.id, h.profile_id, h.client_id, r.rating, r.comment, h.completed_at + interval '1 hour'
+FROM hires h
+JOIN professional_profiles pp ON pp.id = h.profile_id
+JOIN clients pc ON pc.id = pp.client_id
+JOIN demo_reviews r ON r.email = pc.email AND h.completed_at::date = (now() - make_interval(days => r.days_ago))::date;
+
 COMMIT;
 
 SELECT u.business_name AS tienda,
        (SELECT COUNT(*) FROM products p WHERE p.id_users = u.id) AS nuevos,
        (SELECT COUNT(*) FROM secondhand_product s WHERE s.id_users = u.id) AS segunda_mano
 FROM users u WHERE u.email LIKE '%@demo.local' ORDER BY u.id;
+
+SELECT pp.display_name AS profesional, pp.category AS categoria, pp.available AS disponible,
+       (SELECT COUNT(*) FROM professional_services ps WHERE ps.profile_id = pp.id) AS servicios,
+       (SELECT ROUND(AVG(r.rating), 1) FROM service_hire_reviews r WHERE r.profile_id = pp.id) AS rating,
+       (SELECT COUNT(*) FROM service_hire_reviews r WHERE r.profile_id = pp.id) AS resenas
+FROM professional_profiles pp JOIN clients c ON c.id = pp.client_id
+WHERE c.email LIKE '%@demo.local' ORDER BY pp.id;

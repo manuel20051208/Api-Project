@@ -4,14 +4,20 @@ import com.apiproject.DTOs.Professional.*;
 import com.apiproject.entities.professional.*;
 import com.apiproject.events.ProfessionalContentChangedEvent;
 import com.apiproject.repositories.professional.*;
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -25,6 +31,7 @@ public class ProfessionalProfileService {
     private final ProfessionalTrustService trust;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
+    private final Cloudinary cloudinary;
 
     @Transactional(readOnly = true)
     public ProfessionalProfileDTO mine(Long clientId) {
@@ -57,7 +64,8 @@ public class ProfessionalProfileService {
             throw new ResponseStatusException(BAD_REQUEST, "Las habilidades exceden 500 caracteres");
         profile.setYearsExperience(request.yearsExperience() == null ? null : request.yearsExperience().shortValue());
         profile.setHourlyRate(request.hourlyRate());
-        profile.setPhoto(request.photo());
+        // null = conservar la foto actual (p. ej. la subida por PATCH /me/photo); "" la quita
+        if (request.photo() != null) profile.setPhoto(request.photo().isBlank() ? null : request.photo().trim());
         profile.setPhone(request.phone());
         profile.setAddress(request.address());
         profile.setLatitude(request.latitude());
@@ -71,6 +79,45 @@ public class ProfessionalProfileService {
         entityManager.refresh(profile);
         events.publishEvent(new ProfessionalContentChangedEvent(profile.getId()));
         return new UpsertResult(dto(profile), current.isEmpty());
+    }
+
+    /** Sube la foto a Cloudinary, la guarda en el perfil y borra la anterior si tambien era de Cloudinary. */
+    @Transactional
+    public ProfessionalProfileDTO uploadPhoto(Long clientId, MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new ResponseStatusException(BAD_REQUEST, "No se puede cargar un archivo vacio");
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/"))
+            throw new ResponseStatusException(BAD_REQUEST, "Solo se permiten archivos de imagen");
+        ProfessionalProfile profile = requireActiveMine(clientId);
+        Map<?, ?> upload;
+        try {
+            upload = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.asMap("folder", "profesionales/perfiles"));
+        } catch (IOException ex) {
+            throw new ResponseStatusException(INTERNAL_SERVER_ERROR, "No se pudo subir la foto", ex);
+        }
+        String oldPhoto = profile.getPhoto();
+        profile.setPhoto((String) upload.get("secure_url"));
+        profile.setUpdatedAt(LocalDateTime.now());
+        profiles.saveAndFlush(profile);
+        deleteCloudinaryPhoto(oldPhoto);
+        return dto(profile);
+    }
+
+    /** Solo borra fotos alojadas en Cloudinary (las URLs externas, como las de demo, no se tocan). */
+    private void deleteCloudinaryPhoto(String url) {
+        if (!StringUtils.hasText(url)) return;
+        try {
+            URI uri = URI.create(url);
+            String path = uri.getPath();
+            int marker = path == null ? -1 : path.indexOf("/upload/");
+            if (uri.getHost() == null || !uri.getHost().endsWith("cloudinary.com") || marker < 0) return;
+            String publicPath = path.substring(marker + "/upload/".length());
+            String[] parts = publicPath.split("/", 2);
+            if (parts.length == 2 && parts[0].matches("v\\d+")) publicPath = parts[1];
+            cloudinary.uploader().destroy(StringUtils.stripFilenameExtension(publicPath), ObjectUtils.emptyMap());
+        } catch (IOException | IllegalArgumentException ignored) {
+            // limpiar la foto vieja no debe tumbar una subida que ya funciono
+        }
     }
 
     @Transactional

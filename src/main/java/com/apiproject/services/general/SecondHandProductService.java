@@ -3,6 +3,7 @@ package com.apiproject.services.general;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.ShProductCardResponseDTO;
+import com.apiproject.DTOs.General.ShProductRequestDTO;
 import com.apiproject.DTOs.General.ShProductResponseDTO;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.general.SecondHandProduct;
@@ -50,28 +51,36 @@ public class SecondHandProductService {
     }
 
     @Transactional
-    public void save(@NonNull SecondHandProduct product, Long adminId) {
-        product.setPrice(normalizePrice(product.getPrice(), true));
+    public ShProductResponseDTO save(@NonNull ShProductRequestDTO request, Long adminId) {
+        SecondHandProduct product = new SecondHandProduct();
+        product.setName(request.name());
+        product.setPrice(normalizePrice(request.price(), true));
+        product.setStock(request.stock());
+        product.setCategory(request.category());
+        product.setDescription(request.description());
+        product.setTimeOfUse(request.timeOfUse());
+        product.setLevelOfSecondHandProduct(request.levelOfSecondHandProduct());
         UserAdmin userAdmin = userRepository.getReferenceById(adminId);
         product.setUserAdmin(userAdmin);
         product.setActive(true);
-        secondHandProductRepository.save(product);
-        publishContentChanged(product.getId());
+        SecondHandProduct saved = secondHandProductRepository.save(product);
+        publishContentChanged(saved.getId());
+        return ShProductResponseDTO.fromEntity(saved);
     }
 
     @Transactional
-    public ShProductResponseDTO updateProduct(Long id, @NonNull SecondHandProduct productRequest, Long adminId) {
+    public ShProductResponseDTO updateProduct(Long id, @NonNull ShProductRequestDTO request, Long adminId) {
         SecondHandProduct existing = secondHandProductRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Second hand product not found: " + id));
         requireOwner(existing, adminId);
 
-        Optional.ofNullable(productRequest.getName()).ifPresent(existing::setName);
-        Optional.ofNullable(normalizePrice(productRequest.getPrice(), false)).ifPresent(existing::setPrice);
-        Optional.ofNullable(productRequest.getStock()).ifPresent(existing::setStock);
-        Optional.ofNullable(productRequest.getCategory()).ifPresent(existing::setCategory);
-        Optional.ofNullable(productRequest.getTimeOfUse()).ifPresent(existing::setTimeOfUse);
-        Optional.ofNullable(productRequest.getLevelOfSecondHandProduct()).ifPresent(existing::setLevelOfSecondHandProduct);
-        existing.setDescription(productRequest.getDescription());
+        Optional.ofNullable(request.name()).ifPresent(existing::setName);
+        Optional.ofNullable(normalizePrice(request.price(), false)).ifPresent(existing::setPrice);
+        Optional.ofNullable(request.stock()).ifPresent(existing::setStock);
+        Optional.ofNullable(request.category()).ifPresent(existing::setCategory);
+        Optional.ofNullable(request.timeOfUse()).ifPresent(existing::setTimeOfUse);
+        Optional.ofNullable(request.levelOfSecondHandProduct()).ifPresent(existing::setLevelOfSecondHandProduct);
+        existing.setDescription(request.description());
 
         ShProductResponseDTO saved = ShProductResponseDTO.fromEntity(secondHandProductRepository.save(existing));
         publishContentChanged(id);

@@ -3,6 +3,7 @@ package com.apiproject.controllers.general;
 import com.apiproject.controllers.support.Paging;
 import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.ShProductCardResponseDTO;
+import com.apiproject.DTOs.General.ShProductRequestDTO;
 import com.apiproject.DTOs.General.ShProductResponseDTO;
 import com.apiproject.entities.general.SecondHandProduct;
 import com.apiproject.security.AuthenticatedUser;
@@ -58,14 +59,14 @@ public class ShProductController {
         return secondHandProductService.findByIdOwned(id, authenticatedUser.id());
     }
 
-    @Operation(summary = "Guardar un producto de segunda mano (ADMIN)")
+    @Operation(summary = "Guardar un producto de segunda mano (ADMIN)",
+            description = "Body: ShProductRequestDTO (name, price, stock, category, description, timeOfUse, levelOfSecondHandProduct). El dueño sale del token y nace activo; campos extra se ignoran.")
     @PostMapping(value = "/saveShProduct", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ShProductResponseDTO saveShProduct(
-            @RequestBody SecondHandProduct product,
+            @RequestBody ShProductRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        secondHandProductService.save(product, authenticatedUser.id());
-        return ShProductResponseDTO.fromEntity(product);
+        return secondHandProductService.save(request, authenticatedUser.id());
     }
 
     @Operation(summary = "Borrado suave de un producto de segunda mano (ADMIN)")
@@ -78,13 +79,14 @@ public class ShProductController {
         return ResponseEntity.ok().build();
     }
 
-    @Operation(summary = "Actualizar un producto de segunda mano (ADMIN)")
+    @Operation(summary = "Actualizar un producto de segunda mano (ADMIN)",
+            description = "Body: ShProductRequestDTO. Un campo null deja el valor actual, salvo description (se reemplaza).")
     @PutMapping("/update/{id}")
     public ShProductResponseDTO updateProduct(
             @PathVariable long id,
-            @RequestBody SecondHandProduct productRequest,
+            @RequestBody ShProductRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        return secondHandProductService.updateProduct(id, productRequest, authenticatedUser.id());
+        return secondHandProductService.updateProduct(id, request, authenticatedUser.id());
     }
 }

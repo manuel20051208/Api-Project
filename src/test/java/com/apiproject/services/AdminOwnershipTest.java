@@ -1,6 +1,7 @@
 package com.apiproject.services;
 
 import com.apiproject.DTOs.General.ProductRequestDTO;
+import com.apiproject.DTOs.General.ShProductRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
 import com.apiproject.DTOs.Admin.SecondHandCuponRequestDTO;
 import com.apiproject.entities.admin.Cupon;
@@ -85,7 +86,7 @@ class AdminOwnershipTest {
         product.setUserAdmin(owner());
         when(secondHandProductRepository.findById(1L)).thenReturn(Optional.of(product));
 
-        assertForbidden(() -> secondHandProductService.updateProduct(1L, new SecondHandProduct(), OTHER_ADMIN_ID));
+        assertForbidden(() -> secondHandProductService.updateProduct(1L, new ShProductRequestDTO(null, null, null, null, null, null, null), OTHER_ADMIN_ID));
         assertForbidden(() -> secondHandProductService.deleteProductSafe(1L, OTHER_ADMIN_ID));
         assertTrue(product.isActive());
         verify(secondHandProductRepository, never()).save(any());

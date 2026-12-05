@@ -196,6 +196,7 @@ public class SecurityConfig {
                                 // ===== Chat cliente <-> tienda (V30): solo el cliente abre; leer/escribir ambos =====
                                 .requestMatchers(HttpMethod.POST, "/api/chat/conversations").hasRole("CLIENT")
                                 .requestMatchers("/api/chat/**").hasAnyRole("CLIENT", "ADMIN")
+                                .requestMatchers("/api/email-preferences", "/api/email-preferences/**").hasAnyRole("CLIENT", "ADMIN")
                                 .requestMatchers("/api/notification/**").hasRole("ADMIN")
                                 // ===== Notificaciones del cliente (SSE + historial; el id sale del JWT) =====
                                 .requestMatchers("/api/client-notification/**").hasRole("CLIENT")

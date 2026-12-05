@@ -1,5 +1,7 @@
 package com.apiproject.events;
 
+import com.apiproject.services.notification.EmailPreferencesService;
+import com.apiproject.services.notification.EmailPreferencesService.Kind;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.repositories.admin.UserRepository;
@@ -34,11 +36,12 @@ public class EventMailListener {
     private final MailTemplates.Brand brand;
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
+    private final EmailPreferencesService emailPreferences;
 
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPurchaseCompleted(PurchaseCompletedEvent event) {
-        clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client, "Tu compra fue confirmada", () -> {
+        clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client, Kind.PURCHASES, "Tu compra fue confirmada", () -> {
             List<MailTemplates.Row> rows = new ArrayList<>();
             BigDecimal total = BigDecimal.ZERO;
             for (PurchaseCompletedEvent.Line line : event.lines()) {
@@ -65,7 +68,7 @@ public class EventMailListener {
         String discount = event.discount().stripTrailingZeros().toPlainString() + "%";
         String expires = event.dateLimit().toLocalDate().format(NotificationService.DAY_FORMAT);
         for (UserClient client : clientRepository.findAllById(event.clientIds().stream().distinct().toList())) {
-            safeSend(client, "Tienes un cupon de " + discount + " de descuento", () -> new MailTemplates.Content(
+            safeSend(client, Kind.COUPONS, "Tienes un cupon de " + discount + " de descuento", () -> new MailTemplates.Content(
                     store + " te envio un cupon de " + discount + ".",
                     "Te enviaron un cupon",
                     client.getFullName(),
@@ -89,7 +92,7 @@ public class EventMailListener {
         String store = event.adminId() == null ? null
                 : userRepository.findById(event.adminId()).map(UserAdmin::getBusinessName).orElse(null);
         String storeName = StringUtils.hasText(store) ? store.trim() : "La tienda";
-        clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client,
+        clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client, Kind.CANCELLATIONS,
                 "Tu compra #" + event.saleId() + " fue cancelada", () -> new MailTemplates.Content(
                         storeName + " cancelo tu compra #" + event.saleId() + ".",
                         event.fullyCancelled() ? "Tu compra fue cancelada" : "Parte de tu compra fue cancelada",
@@ -120,7 +123,7 @@ public class EventMailListener {
                 rows.add(new MailTemplates.Row("Fecha propuesta", event.scheduledFor().format(DATE_TIME)));
             }
             rows.add(new MailTemplates.Row("Detalle", shorten(event.description())));
-            userRepository.findById(event.professionalAdminId()).ifPresent(pro -> safeSendAdmin(pro,
+            userRepository.findById(event.professionalAdminId()).ifPresent(pro -> safeSendAdmin(pro, Kind.HIRES,
                     "Tienes una nueva solicitud de trabajo", () -> new MailTemplates.Content(
                             client + " quiere contratarte.",
                             "Nueva solicitud de trabajo",
@@ -144,7 +147,7 @@ public class EventMailListener {
             if (StringUtils.hasText(event.note())) {
                 rows.add(new MailTemplates.Row("Nota", shorten(event.note())));
             }
-            clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client,
+            clientRepository.findById(event.clientId()).ifPresent(client -> safeSend(client, Kind.HIRES,
                     pro + " acepto tu solicitud", () -> new MailTemplates.Content(
                             pro + " acepto tu solicitud.",
                             "Tu solicitud fue aceptada",
@@ -174,9 +177,12 @@ public class EventMailListener {
         MailTemplates.Content get();
     }
 
-    private void safeSend(UserClient client, String subject, ContentSupplier content) {
+    private void safeSend(UserClient client, Kind kind, String subject, ContentSupplier content) {
         if (!StringUtils.hasText(client.getEmail()) || !client.isEmailVerified()) {
             return; // solo a correos verificados
+        }
+        if (!emailPreferences.wants(EmailPreferencesService.CLIENT, client.getId(), kind)) {
+            return; // V31: el cliente apago este tipo de correo
         }
         try {
             mailer.send(client.getEmail(), subject, content.get());
@@ -185,9 +191,12 @@ public class EventMailListener {
         }
     }
 
-    private void safeSendAdmin(com.apiproject.entities.admin.UserAdmin admin, String subject, ContentSupplier content) {
+    private void safeSendAdmin(com.apiproject.entities.admin.UserAdmin admin, Kind kind, String subject, ContentSupplier content) {
         if (!StringUtils.hasText(admin.getEmail()) || !admin.isEmailVerified()) {
             return; // solo a correos verificados
+        }
+        if (!emailPreferences.wants(EmailPreferencesService.ADMIN, admin.getId(), kind)) {
+            return; // V31: el admin apago este tipo de correo
         }
         try {
             mailer.send(admin.getEmail(), subject, content.get());

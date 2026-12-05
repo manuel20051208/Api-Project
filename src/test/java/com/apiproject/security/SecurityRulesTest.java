@@ -159,6 +159,14 @@ class SecurityRulesTest {
         assertEquals(401, status(as(get("/api/cupons/assignments/my"), "no-es-un-jwt")));
     }
 
+    // ===== Preferencias de correo (V31) =====
+    @Test
+    void emailPreferences_ambosRoles_sinTokenNo() throws Exception {
+        assertAllowed(as(get("/api/email-preferences"), adminToken));
+        assertAllowed(as(get("/api/email-preferences"), clientToken));
+        assertEquals(401, status(get("/api/email-preferences")));
+    }
+
     // ===== Chat (V30) =====
 
     @Test

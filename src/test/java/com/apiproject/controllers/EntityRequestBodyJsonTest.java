@@ -1,5 +1,6 @@
 package com.apiproject.controllers;
 
+import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.General.PurchaseRequestDTO;
 import com.apiproject.entities.general.Product;
 import com.apiproject.entities.general.SecondHandProduct;
@@ -44,6 +45,15 @@ class EntityRequestBodyJsonTest {
     @Test
     void secondHandProductWithMinimalBody() {
         assertDoesNotThrow(() -> jsonMapper.readValue("{\"name\":\"Bici\",\"price\":50}", SecondHandProduct.class));
+    }
+
+    @Test
+    void recordWithMissingPrimitiveUsesDefault() {
+        CuponAssignmentRequestDTO dto = jsonMapper.readValue(
+                "{\"cuponId\":5,\"clientIds\":[7],\"usageLimit\":null}", CuponAssignmentRequestDTO.class);
+
+        assertFalse(dto.assignToAll(), "assignToAll ausente = false, no 400");
+        assertEquals(5L, dto.cuponId());
     }
 
     @Test

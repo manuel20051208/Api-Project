@@ -1,11 +1,36 @@
-# ApiJuegoInventario
+# BizAdmin API
 
 <img src="assets/readme/banner.svg" width="100%" alt="Ticket de BizAdmin API (bizadmin.duckdns.org, POST /api/sale/purchase): inventario, catálogo, ventas y cupones. Java 25, Spring Boot 4.1, PostgreSQL 16, JWT + OAuth2, Cloudinary, Docker en EC2. Total: un carrito, muchos vendedores.">
 
-API REST para gestionar el inventario, catálogo y ventas de una tienda. El proyecto permite administrar productos, recibir compras de clientes, consultar métricas y generar reportes en Excel o PDF.
+BizAdmin ayuda a pequeños negocios a vender desde un catálogo propio y a gestionar inventario, compras, cupones y clientes desde un mismo lugar.
+Esta API conecta la tienda con sus compradores y ofrece métricas, reportes, búsqueda de productos y comunicación en tiempo real.
+
+[Demo en vivo](https://application-biz-admin.vercel.app) · [Frontend](https://github.com/manuel20051208/ApplicationBizAdmin) · [API en producción](https://bizadmin.duckdns.org) · [Swagger](https://bizadmin.duckdns.org/swagger-ui/index.html)
 
 >[!NOTE]
 Construido con Java 25, Spring Boot 4.1.0 y PostgreSQL 16.
+
+## Lo más destacado
+
+- **Chat cliente ↔ tienda en tiempo real (V30):** cada mensaje se guarda en PostgreSQL y se entrega por SSE después del commit. En una VM de 1 GB con una sola instancia, el flujo `POST → PostgreSQL → evento AFTER_COMMIT → SSE` evita añadir Kafka.
+- **Servidor MCP con Spring AI:** expone consultas de ventas de solo lectura para el administrador mediante `POST /mcp`; las API keys se guardan únicamente como hash SHA-256 y cada consulta queda limitada a su tienda.
+- **Búsqueda semántica híbrida:** combina pgvector (índice HNSW) y `pg_trgm` con *Reciprocal Rank Fusion* para encontrar productos y profesionales por significado o por texto; si no hay proveedor de embeddings o pgvector, continúa en modo texto.
+- **Autenticación y recuperación:** JWT de 15 minutos, refresh token rotativo con detección de reuso (si reaparece uno ya usado se cierran las sesiones), OAuth2 con Google y verificación de correo con códigos de 6 dígitos. Los códigos evitan pasar tokens por los enlaces reescritos por el click-tracking de Brevo.
+- **Compras y cupones concurrentes:** bloqueos `SELECT … FOR UPDATE` sobre stock y cupones permiten validar y descontar usos dentro de la compra, evitando carreras entre solicitudes simultáneas.
+- **Contratación con descuento y correo configurable (V31):** aplica cupones de servicio al contratar y devuelve el uso si se rechaza o cancela; las preferencias de correo controlan avisos de compras, cupones, cancelaciones y contrataciones sin afectar los mensajes de seguridad.
+- **Pruebas con base real:** 269 tests (la mayoría de integración); el CI los ejecuta con Java 25 y PostgreSQL 16 de servicio, contra el mismo motor que usa producción.
+- **Entrega continua:** GitHub Actions prueba la API, construye la imagen Docker, la publica en GHCR y despliega en EC2 por SSH; la VM descarga la imagen ya construida para ajustarse a su memoria.
+
+## Decisiones técnicas
+
+| Decisión | Por qué | Alternativa descartada |
+|---|---|---|
+| Chat con PostgreSQL + SSE | Persiste los mensajes y los entrega en tiempo real desde una sola instancia de 1 GB. | Kafka para este despliegue. |
+| Eventos `AFTER_COMMIT` | Envía mensajes y actualiza índices cuando la transacción ya quedó confirmada. | Publicar antes de confirmar los datos. |
+| Códigos de 6 dígitos para verificar correo y recuperar contraseña | Evitan que el token viaje por el redirector del click-tracking de Brevo. | Enlaces con token. |
+| Vistas materializadas para rankings históricos | Sirven las consultas sin rango; con fechas se consultan las tablas en vivo para respetar el filtro. | Calcular siempre el histórico en vivo. |
+| Migraciones versionadas con Flyway | Mantienen una única fuente de verdad para el esquema al arrancar la aplicación. | Scripts de inicialización independientes. |
+| Paginación opcional en listados existentes | Con `page` o `size` devuelve una página; sin ellos conserva el array que espera el frontend. | Exigir paginación y cambiar el contrato anterior. |
 
 ## Funcionalidades
 
@@ -19,6 +44,10 @@ Construido con Java 25, Spring Boot 4.1.0 y PostgreSQL 16.
 - Historial de compras y ventas.
 - Dashboard con ventas, productos, clientes y datos mensuales.
 - Notificaciones en tiempo real mediante Server-Sent Events.
+- Chat cliente ↔ tienda con mensajes persistidos y entrega en tiempo real por SSE.
+- Cupones de servicio al contratar, con devolución del uso al rechazar o cancelar.
+- Preferencias de correo para notificaciones de compras, cupones, cancelaciones y contrataciones.
+- Servidor MCP con Spring AI y API keys para consultas de ventas de solo lectura.
 - Reportes descargables en Excel y PDF.
 - Documentación OpenAPI / Swagger.
 - **Búsqueda semántica con base de datos vectorial (pgvector)**: productos (nuevos y de segunda mano) y profesionales se buscan por significado, no solo por palabras ("zapatos" encuentra "tenis" o la categoría "Calzado"; "arreglar aire" encuentra técnicos de refrigeración).
@@ -597,7 +626,7 @@ Relacionado: [CU-001 Registrar cuenta](diagrams/Secuencia/cu-001-registrar-cuent
 - Reportes programados por correo electrónico.
 - Generación asíncrona para reportes grandes.
 - Historial de reportes generados.
-- Alertas de stock bajo y comportamiento anómalo de ventas.
+- Alertas de comportamiento anómalo de ventas.
 - Exportación adicional a CSV.
 
 </details>
@@ -625,7 +654,7 @@ Relacionado: [CU-001 Registrar cuenta](diagrams/Secuencia/cu-001-registrar-cuent
 
 ## Estado del proyecto
 
-Proyecto en desarrollo, orientado a una API de inventario y ventas extensible para integrarse con un frontend web.
+API en producción e integrada con un frontend web; el desarrollo continúa con mejoras en reportes y análisis de ventas.
 
 ## Licencia
 

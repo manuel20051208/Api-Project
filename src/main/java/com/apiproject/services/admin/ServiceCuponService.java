@@ -12,6 +12,7 @@ import com.apiproject.DTOs.Admin.ServiceCuponRequestDTO;
 import com.apiproject.DTOs.Admin.ServiceCuponResponseDTO;
 import com.apiproject.DTOs.Admin.ServiceCuponToClientResponseDTO;
 import com.apiproject.DTOs.General.CuponValidationResponseDTO;
+import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.ServiceCupon;
 import com.apiproject.entities.admin.ServiceCuponToAClient;
 import com.apiproject.entities.admin.ServiceCuponUsedByClients;
@@ -28,6 +29,8 @@ import com.apiproject.repositories.projection.CouponAssignmentProjection;
 import com.apiproject.repositories.projection.ServiceCuponAssignmentProjection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -53,6 +56,70 @@ public class ServiceCuponService {
     private final ServiceOfferedRepository serviceOfferedRepository;
     private final UserRepository userRepository;
     private final ClientRepository clientRepository;
+
+    /** Bloquea el cupon durante toda la contratacion para serializar sus usos. */
+    @Transactional
+    public HireCouponResolution resolveForHire(String code, Long clientId, Long ownerId, Long serviceId) {
+        ServiceCupon cupon = serviceCuponRepository.lockByCodeAndOwner(code.trim(), ownerId)
+                .orElseThrow(() -> new ResponseStatusException(CONFLICT, "El cupon no existe para este profesional"));
+        LocalDateTime now = LocalDateTime.now();
+        if (cupon.getStartDate() != null && cupon.getStartDate().isAfter(now))
+            throw new ResponseStatusException(CONFLICT, "El cupon aun no esta vigente");
+        if (cupon.getCuponDateLimit().isBefore(now))
+            throw new ResponseStatusException(CONFLICT, "El cupon esta expirado");
+        if (cupon.getQuantity() != null && cupon.getQuantity() <= 0)
+            throw new ResponseStatusException(CONFLICT, "El cupon agoto sus usos");
+        long used = serviceCuponUsedByClientsRepository.countByCuponIdAndClientId(cupon.getId(), clientId);
+        if (serviceCuponToAClientRepository.existsAnyAssignment(cupon.getId())) {
+            if (serviceId != null && !serviceCuponToAClientRepository.appliesToService(cupon.getId(), serviceId))
+                throw new ResponseStatusException(CONFLICT, "El cupon no aplica a este servicio");
+            if (!serviceCuponToAClientRepository.existsAssignmentForHire(cupon.getId(), clientId, serviceId))
+                throw new ResponseStatusException(FORBIDDEN, "Este cupon es exclusivo y no esta asignado a tu cuenta");
+            Integer limit = serviceCuponToAClientRepository.usageLimitForHire(cupon.getId(), clientId, serviceId);
+            if (limit != null && used >= limit)
+                throw new ResponseStatusException(CONFLICT, "El cliente agoto sus usos del cupon");
+        } else if (used >= 1) {
+            throw new ResponseStatusException(CONFLICT, "Ya usaste este cupon");
+        }
+        return new HireCouponResolution(cupon.getId(), cupon.getDiscount(), clientId);
+    }
+
+    public record HireCouponResolution(Long cuponId, BigDecimal discountPercent, Long clientId) {}
+
+    /** Registra una fila por contratacion para permitir devolver solo su uso. */
+    @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CUPONS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CUPON_ASSIGNMENTS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CLIENT_CUPONS, allEntries = true)
+    })
+    public void redeemForHire(HireCouponResolution resolution, Long hireId) {
+        if (serviceCuponRepository.decrementQuantity(resolution.cuponId()) == 0)
+            throw new ResponseStatusException(CONFLICT, "El cupon agoto sus usos");
+        ServiceCuponUsedByClients usage = new ServiceCuponUsedByClients();
+        usage.setClientUser(clientRepository.getReferenceById(resolution.clientId()));
+        usage.setServiceCupon(serviceCuponRepository.getReferenceById(resolution.cuponId()));
+        usage.setHireId(hireId);
+        usage.setUsageCount(Math.toIntExact(serviceCuponUsedByClientsRepository.countByCuponIdAndClientId(
+                resolution.cuponId(), resolution.clientId()) + 1));
+        usage.setCreatedAt(LocalDateTime.now());
+        serviceCuponUsedByClientsRepository.save(usage);
+    }
+
+    @Transactional
+    @Caching(evict = {
+            @CacheEvict(value = CacheConstants.CUPONS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CUPON_ASSIGNMENTS, allEntries = true),
+            @CacheEvict(value = CacheConstants.CLIENT_CUPONS, allEntries = true)
+    })
+    public void restoreForHire(Long cuponId, Long hireId) {
+        // La contratacion ya esta bloqueada por quien llama; no se devuelve dos veces.
+        serviceCuponUsedByClientsRepository.findByCuponIdAndHireId(cuponId, hireId).ifPresent(usage -> {
+            serviceCuponUsedByClientsRepository.delete(usage);
+            serviceCuponUsedByClientsRepository.flush();
+            serviceCuponRepository.incrementQuantity(cuponId);
+        });
+    }
 
     // ================= CRUD (ADMIN) =================
 

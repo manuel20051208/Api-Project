@@ -37,4 +37,8 @@ public class ServiceCuponUsedByClients {
     /** Contador acumulado de usos del cliente con ese cupon de servicio (1..N). */
     @Column(name = "usage_count")
     private Integer usageCount;
+
+    /** V31: contratacion que consumio este uso (null en usos viejos). */
+    @Column(name = "hire_id")
+    private Long hireId;
 }

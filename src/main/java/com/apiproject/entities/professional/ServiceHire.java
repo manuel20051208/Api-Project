@@ -56,6 +56,14 @@ public class ServiceHire {
     @Column(name = "agreed_price", precision = 12, scale = 2)
     private BigDecimal agreedPrice;
 
+    /** V31: cupon de servicio canjeado al crear (se devuelve si se rechaza o cancela). */
+    @Column(name = "service_cupon_id")
+    private Long serviceCuponId;
+
+    /** V31: % de descuento del cupon, congelado al crear; se aplica sobre agreedPrice. */
+    @Column(name = "discount_percent", precision = 5, scale = 2)
+    private BigDecimal discountPercent;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private HireStatus status = HireStatus.PENDING;

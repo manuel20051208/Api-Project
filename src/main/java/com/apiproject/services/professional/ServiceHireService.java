@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
@@ -214,15 +215,25 @@ public class ServiceHireService {
         Map<String, Object> names = jdbc.queryForMap("""
                 SELECT COALESCE(p.display_name, u.business_name, u.full_name) AS professional_name,
                        u.profile_photo_url AS professional_photo, c.full_name AS client_name,
-                       s.name_of_service AS service_title, EXISTS(SELECT 1 FROM service_hire_reviews r WHERE r.hire_id=?) AS reviewed
+                       s.name_of_service AS service_title, EXISTS(SELECT 1 FROM service_hire_reviews r WHERE r.hire_id=?) AS reviewed,
+                       sc.service_cupon_code AS cupon_code
                 FROM professional_profiles p JOIN users u ON u.id=p.admin_id JOIN clients c ON c.id=?
-                LEFT JOIN services_offered s ON s.id=? WHERE p.id=?
-                """, h.getId(), h.getClientId(), h.getProfessionalServiceId(), h.getProfileId());
+                LEFT JOIN services_offered s ON s.id=? LEFT JOIN services_cupon sc ON sc.id=? WHERE p.id=?
+                """, h.getId(), h.getClientId(), h.getProfessionalServiceId(), h.getServiceCuponId(), h.getProfileId());
         return new HireDTO(h.getId(), h.getProfileId(), (String) names.get("professional_name"), (String) names.get("professional_photo"),
                 h.getClientId(), (String) names.get("client_name"), h.getProfessionalServiceId(), (String) names.get("service_title"),
                 h.getDescription(), h.getAddress(), h.getLatitude(), h.getLongitude(), h.getScheduledFor(), h.getAgreedPrice(),
                 h.getStatus().name(), h.getCancelledBy(), h.getResponseNote(), h.getCreatedAt(), h.getRespondedAt(), h.getCompletedAt(),
-                h.getCancelledAt(), Boolean.TRUE.equals(names.get("reviewed")));
+                h.getCancelledAt(), Boolean.TRUE.equals(names.get("reviewed")),
+                (String) names.get("cupon_code"), h.getDiscountPercent(), finalPrice(h.getAgreedPrice(), h.getDiscountPercent()));
+    }
+
+    /** agreedPrice - discount% (HALF_UP a 2 decimales); sin precio = null; sin cupon = agreedPrice. */
+    static BigDecimal finalPrice(BigDecimal agreedPrice, BigDecimal discountPercent) {
+        if (agreedPrice == null) return null;
+        if (discountPercent == null) return agreedPrice.setScale(2, java.math.RoundingMode.HALF_UP);
+        BigDecimal discount = agreedPrice.multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
+        return agreedPrice.subtract(discount).setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private HireReviewDTO reviewDto(ServiceHireReview r) {

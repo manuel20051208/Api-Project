@@ -79,7 +79,7 @@ class HireNotificationsFlowTest {
 
     private HireDTO hire() {
         return hires.create(client, profileId, new HireRequestDTO(null, "Mi aire no enfria", null, null, null,
-                LocalDateTime.now().plusDays(2)));
+                LocalDateTime.now().plusDays(2), null));
     }
 
     @Test

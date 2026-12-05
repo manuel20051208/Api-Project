@@ -79,7 +79,7 @@ class ProfessionalFlowTest {
     }
 
     private HireRequestDTO hireRequest() {
-        return new HireRequestDTO(null, "Reparar aire", null, null, null, null);
+        return new HireRequestDTO(null, "Reparar aire", null, null, null, null, null);
     }
 
     @Test
@@ -177,7 +177,7 @@ class ProfessionalFlowTest {
         long service = profiles.createOffering(professional,
                 new ProfessionalOfferingRequestDTO("Mantenimiento", null, new BigDecimal("80000"), "VISIT")).id();
         for (int rating : new int[]{5,5,4,3}) {
-            long h = hires.create(client, profileId, new HireRequestDTO(service, "Reparar aire", null, null, null, null)).id();
+            long h = hires.create(client, profileId, new HireRequestDTO(service, "Reparar aire", null, null, null, null, null)).id();
             hires.decide(professional, h, HireStatus.ACCEPTED, new HireDecisionDTO(new BigDecimal("100000"), null));
             hires.complete(professional, h);
             hires.review(client, h, new HireReviewRequestDTO(rating, null));

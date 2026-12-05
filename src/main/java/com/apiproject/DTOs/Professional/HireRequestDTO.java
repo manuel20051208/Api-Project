@@ -14,5 +14,7 @@ public record HireRequestDTO(
         @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
         @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude,
         /** opcional; si viene, en el futuro */
-        LocalDateTime scheduledFor
+        LocalDateTime scheduledFor,
+        /** V31 opcional: codigo de cupon de servicio del profesional (services_cupon de su admin) */
+        @Size(max = 100) String cuponCode
 ) {}

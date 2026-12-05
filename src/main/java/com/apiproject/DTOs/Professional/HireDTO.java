@@ -26,5 +26,11 @@ public record HireDTO(
         LocalDateTime respondedAt,
         LocalDateTime completedAt,
         LocalDateTime cancelledAt,
-        boolean reviewed
+        boolean reviewed,
+        /** V31: cupon de servicio aplicado (null si no uso cupon) */
+        String cuponCode,
+        /** V31: porcentaje de descuento del cupon (null si no uso cupon) */
+        BigDecimal discountPercent,
+        /** V31: agreedPrice con el descuento aplicado (null mientras no haya precio; = agreedPrice sin cupon) */
+        BigDecimal finalPrice
 ) {}

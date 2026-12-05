@@ -1,6 +1,7 @@
 package com.apiproject.services.general;
 
 import com.apiproject.DTOs.Admin.UserAdminDTO;
+import com.apiproject.DTOs.General.ProductRequestDTO;
 import com.apiproject.DTOs.General.ProductResponseDTO;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.UserAdmin;
@@ -104,12 +105,18 @@ public class ProductService {
             @CacheEvict(value = CacheConstants.PRODUCTS_RELATED, allEntries = true)
     })
     @Transactional
-    public void save(Product product, Long adminId) {
-        product.setPrice(normalizePrice(product.getPrice(), true));
+    public ProductResponseDTO save(@NonNull ProductRequestDTO request, Long adminId) {
+        Product product = new Product();
+        product.setName(request.name());
+        product.setPrice(normalizePrice(request.price(), true));
+        product.setStock(request.stock());
+        product.setCategory(request.category());
+        product.setDescription(request.description());
         UserAdmin userAdmin = userRepository.getReferenceById(adminId);
         product.setUserAdmin(userAdmin);
-        productRepository.save(product);
-        publishContentChanged(product.getId());
+        Product saved = productRepository.save(product);
+        publishContentChanged(saved.getId());
+        return ProductResponseDTO.fromEntity(saved);
     }
 
     @Transactional(readOnly = true)
@@ -146,16 +153,16 @@ public class ProductService {
             @CacheEvict(value = CacheConstants.PRODUCTS_RELATED, allEntries = true)
     })
     @Transactional
-    public ProductResponseDTO updateProduct(Long id, @NonNull Product product, Long adminId) {
+    public ProductResponseDTO updateProduct(Long id, @NonNull ProductRequestDTO request, Long adminId) {
         Product existing = productRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
         validateOwner(existing, adminId);
 
-        Optional.ofNullable(product.getName()).ifPresent(existing::setName);
-        Optional.ofNullable(normalizePrice(product.getPrice(), false)).ifPresent(existing::setPrice);
-        Optional.ofNullable(product.getStock()).ifPresent(existing::setStock);
-        Optional.ofNullable(product.getCategory()).ifPresent(existing::setCategory);
-        existing.setDescription(product.getDescription());
+        Optional.ofNullable(request.name()).ifPresent(existing::setName);
+        Optional.ofNullable(normalizePrice(request.price(), false)).ifPresent(existing::setPrice);
+        Optional.ofNullable(request.stock()).ifPresent(existing::setStock);
+        Optional.ofNullable(request.category()).ifPresent(existing::setCategory);
+        existing.setDescription(request.description());
 
         ProductResponseDTO saved = ProductResponseDTO.fromEntity(productRepository.save(existing));
         publishContentChanged(id);

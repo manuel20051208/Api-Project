@@ -1,5 +1,6 @@
 package com.apiproject.services;
 
+import com.apiproject.DTOs.General.ProductRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
 import com.apiproject.DTOs.Admin.SecondHandCuponRequestDTO;
 import com.apiproject.entities.admin.Cupon;
@@ -71,7 +72,7 @@ class AdminOwnershipTest {
         product.setUserAdmin(owner());
         when(productRepository.findById(1L)).thenReturn(Optional.of(product));
 
-        assertForbidden(() -> productService.updateProduct(1L, new Product(), OTHER_ADMIN_ID));
+        assertForbidden(() -> productService.updateProduct(1L, new ProductRequestDTO(null, null, null, null, null), OTHER_ADMIN_ID));
         assertForbidden(() -> productService.deleteProductSafe(1L, OTHER_ADMIN_ID));
         assertTrue(product.isActive(), "el borrado suave no debe aplicarse");
         verify(productRepository, never()).save(any());

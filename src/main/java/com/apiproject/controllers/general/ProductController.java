@@ -3,6 +3,7 @@ package com.apiproject.controllers.general;
 import com.apiproject.controllers.support.Paging;
 import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.Admin.UserAdminDTO;
+import com.apiproject.DTOs.General.ProductRequestDTO;
 import com.apiproject.DTOs.General.ProductResponseDTO;
 import com.apiproject.entities.general.Product;
 import com.apiproject.security.AuthenticatedUser;
@@ -103,7 +104,7 @@ public class ProductController {
 
     @Operation(
             summary = "Crear un producto (ADMIN)",
-            description = "Guarda el producto asociado al admin autenticado. Por compatibilidad recibe la entidad Product directamente en el body (JSON) y el dueño enviado se sobrescribe con el del token."
+            description = "Guarda el producto asociado al admin autenticado. Body: ProductRequestDTO (name, price, stock, category, description); el dueño sale del token y el producto nace activo. Campos extra se ignoran."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Producto creado"),
@@ -113,12 +114,11 @@ public class ProductController {
             @ApiResponse(responseCode = "409", description = "El producto viola una restriccion de la base de datos")
     })
     @PostMapping(value = "/saveProduct", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Product saveProductJson(
-            @RequestBody Product product,
+    public ProductResponseDTO saveProductJson(
+            @RequestBody ProductRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        productService.save(product, authenticatedUser.id());
-        return product;
+        return productService.save(request, authenticatedUser.id());
     }
 
     @Operation(
@@ -156,10 +156,10 @@ public class ProductController {
     @PutMapping("/update/{id}")
     public ProductResponseDTO updateProduct(
             @PathVariable long id,
-            @RequestBody Product product,
+            @RequestBody ProductRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        return productService.updateProduct(id, product, authenticatedUser.id());
+        return productService.updateProduct(id, request, authenticatedUser.id());
     }
 
     @Operation(

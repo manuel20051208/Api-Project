@@ -18,7 +18,7 @@ Construido con Java 25, Spring Boot 4.1.0 y PostgreSQL 16.
 - **Autenticación y recuperación:** JWT de 15 minutos, refresh token rotativo con detección de reuso (si reaparece uno ya usado se cierran las sesiones), OAuth2 con Google y verificación de correo con códigos de 6 dígitos. Los códigos evitan pasar tokens por los enlaces reescritos por el click-tracking de Brevo.
 - **Compras y cupones concurrentes:** bloqueos `SELECT … FOR UPDATE` sobre stock y cupones permiten validar y descontar usos dentro de la compra, evitando carreras entre solicitudes simultáneas.
 - **Contratación con descuento y correo configurable (V31):** aplica cupones de servicio al contratar y devuelve el uso si se rechaza o cancela; las preferencias de correo controlan avisos de compras, cupones, cancelaciones y contrataciones sin afectar los mensajes de seguridad.
-- **Pruebas con base real:** 269 tests (la mayoría de integración); el CI los ejecuta con Java 25 y PostgreSQL 16 de servicio, contra el mismo motor que usa producción.
+- **Pruebas con base real:** 269 tests (unitarios y unos 130 de integración con Spring Boot y PostgreSQL); el CI los ejecuta con Java 25 y PostgreSQL 16 de servicio, contra el mismo motor que usa producción.
 - **Entrega continua:** GitHub Actions prueba la API, construye la imagen Docker, la publica en GHCR y despliega en EC2 por SSH; la VM descarga la imagen ya construida para ajustarse a su memoria.
 
 ## Decisiones técnicas

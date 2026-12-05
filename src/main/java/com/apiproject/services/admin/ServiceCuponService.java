@@ -69,6 +69,12 @@ public class ServiceCuponService {
             throw new ResponseStatusException(CONFLICT, "El cupon esta expirado");
         if (cupon.getQuantity() != null && cupon.getQuantity() <= 0)
             throw new ResponseStatusException(CONFLICT, "El cupon agoto sus usos");
+        requireClientCanUse(cupon, clientId, serviceId);
+        return new HireCouponResolution(cupon.getId(), cupon.getDiscount(), clientId);
+    }
+
+    /** Reglas por cliente (modelo hibrido + servicio). Las comparten el canje al contratar y el validate. */
+    private void requireClientCanUse(ServiceCupon cupon, Long clientId, Long serviceId) {
         long used = serviceCuponUsedByClientsRepository.countByCuponIdAndClientId(cupon.getId(), clientId);
         if (serviceCuponToAClientRepository.existsAnyAssignment(cupon.getId())) {
             if (serviceId != null && !serviceCuponToAClientRepository.appliesToService(cupon.getId(), serviceId))
@@ -81,7 +87,6 @@ public class ServiceCuponService {
         } else if (used >= 1) {
             throw new ResponseStatusException(CONFLICT, "Ya usaste este cupon");
         }
-        return new HireCouponResolution(cupon.getId(), cupon.getDiscount(), clientId);
     }
 
     public record HireCouponResolution(Long cuponId, BigDecimal discountPercent, Long clientId) {}
@@ -225,6 +230,29 @@ public class ServiceCuponService {
     /** Valida un cupon de servicio contra los servicios de un admin (para el front antes de contratar). */
     @Transactional(readOnly = true)
     public CuponValidationResponseDTO validateForOwner(String code, Long ownerId) {
+        return validateForOwner(code, ownerId, null, null);
+    }
+
+    /**
+     * Si quien consulta es un CLIENT (clientId != null) aplica tambien las reglas por cliente del canje
+     * (publico ya usado, exclusivo no asignado o agotado, servicio), asi el front no muestra un descuento
+     * que luego el POST de contratar rechaza.
+     */
+    @Transactional(readOnly = true)
+    public CuponValidationResponseDTO validateForOwner(String code, Long ownerId, Long clientId, Long serviceId) {
+        CuponValidationResponseDTO base = validateForOwnerBase(code, ownerId);
+        if (!base.valid() || clientId == null) return base;
+        ServiceCupon cupon = serviceCuponRepository.findById(base.cuponId()).orElse(null);
+        if (cupon == null) return CuponValidationResponseDTO.invalid("El cupon no existe, esta expirado o agoto sus usos");
+        try {
+            requireClientCanUse(cupon, clientId, serviceId);
+        } catch (ResponseStatusException ex) {
+            return CuponValidationResponseDTO.invalid(ex.getReason());
+        }
+        return base;
+    }
+
+    private CuponValidationResponseDTO validateForOwnerBase(String code, Long ownerId) {
         var candidate = serviceCuponRepository.findByCodeAndOwner(code, ownerId);
         if (candidate.isPresent() && candidate.get().getStartDate() != null
                 && candidate.get().getStartDate().isAfter(LocalDateTime.now())) {

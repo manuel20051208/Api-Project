@@ -128,4 +128,22 @@ class HireCouponFlowTest {
         status(409, () -> hires.create(client, profileId, request("AJENO")));
         status(409, () -> hires.create(client, profileId, request("FUTURO")));
     }
+
+    @Test
+    void validateDelClienteAplicaSusReglas() {
+        coupon("VALIDA", professional, 3, LocalDateTime.now().plusDays(2));
+        assertTrue(cupons.validateForOwner("VALIDA", professional, client, null).valid());
+        hires.create(client, profileId, request("VALIDA"));
+        var usado = cupons.validateForOwner("VALIDA", professional, client, null);
+        assertFalse(usado.valid());
+        assertEquals("Ya usaste este cupon", usado.message());
+        // sin cliente (admin/publico) solo mira vigencia y usos
+        assertTrue(cupons.validateForOwner("VALIDA", professional).valid());
+
+        long exclusivo = coupon("SOLOUNO", professional, 3, LocalDateTime.now().plusDays(2));
+        jdbc.update("INSERT INTO service_cupon_to_a_client (client_id,service_cupon_id,service_id,usage_limit) VALUES (?,?,?,1)",
+                client, exclusivo, serviceId);
+        assertFalse(cupons.validateForOwner("SOLOUNO", professional, outsider, null).valid());
+        assertTrue(cupons.validateForOwner("SOLOUNO", professional, client, serviceId).valid());
+    }
 }

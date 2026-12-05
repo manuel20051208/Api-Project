@@ -88,13 +88,17 @@ public class ServiceCuponController {
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Validar un cupon de servicio contra una tienda (publico/autenticado)")
+    @Operation(summary = "Validar un cupon de servicio contra una tienda; si es CLIENT aplica tambien sus reglas (professionalServiceId opcional)")
     @GetMapping("/validate/{ownerId}")
     public CuponValidationResponseDTO validate(
             @PathVariable Long ownerId,
-            @RequestParam String code
+            @RequestParam String code,
+            @RequestParam(required = false) Long professionalServiceId,
+            @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        return serviceCuponService.validateForOwner(code, ownerId);
+        // CLIENT: tambien sus reglas (ya usado, exclusivo, servicio); ADMIN/otros: solo vigencia y usos.
+        Long clientId = authenticatedUser != null && authenticatedUser.isClient() ? authenticatedUser.id() : null;
+        return serviceCuponService.validateForOwner(code, ownerId, clientId, professionalServiceId);
     }
 
     // ================= Asignación de cupones de servicio a clientes =================

@@ -45,6 +45,9 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
     @Query(value = "SELECT * FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) LIMIT 1", nativeQuery = true)
     Optional<ServiceCupon> findByCodeAndOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
 
+    @Query(value = "SELECT * FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) LIMIT 1 FOR UPDATE", nativeQuery = true)
+    Optional<ServiceCupon> lockByCodeAndOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
+
     // LOCK para operaciones de escritura no concurrentes
     @Query(value = "SELECT * FROM services_cupon WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<ServiceCupon> lockById(@Param("id") Long id);
@@ -71,4 +74,9 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
     @Transactional
     @Query(value = "UPDATE services_cupon SET quantity = quantity - 1 WHERE id = :id AND (quantity IS NULL OR quantity > 0)", nativeQuery = true)
     int decrementQuantity(@Param("id") Long id);
+
+    @Modifying
+    @Transactional
+    @Query(value = "UPDATE services_cupon SET quantity = quantity + 1 WHERE id = :id AND quantity IS NOT NULL", nativeQuery = true)
+    int incrementQuantity(@Param("id") Long id);
 }

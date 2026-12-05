@@ -15,6 +15,18 @@ import java.util.List;
 @Repository
 public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCuponToAClient, Long> {
 
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId)", nativeQuery = true)
+    boolean existsAnyAssignment(@Param("cuponId") Long cuponId);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId AND client_id = :clientId AND (CAST(:serviceId AS BIGINT) IS NULL OR service_id = :serviceId))", nativeQuery = true)
+    boolean existsAssignmentForHire(@Param("cuponId") Long cuponId, @Param("clientId") Long clientId, @Param("serviceId") Long serviceId);
+
+    @Query(value = "SELECT MIN(usage_limit) FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId AND client_id = :clientId AND (CAST(:serviceId AS BIGINT) IS NULL OR service_id = :serviceId)", nativeQuery = true)
+    Integer usageLimitForHire(@Param("cuponId") Long cuponId, @Param("clientId") Long clientId, @Param("serviceId") Long serviceId);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId AND service_id = :serviceId)", nativeQuery = true)
+    boolean appliesToService(@Param("cuponId") Long cuponId, @Param("serviceId") Long serviceId);
+
     /** Asignaciones de los cupones de servicio del admin (cupón x servicio x cliente). */
     @Query(value = """
             SELECT sct.id, sct.client_id, c.full_name AS client_name, c.email AS client_email,
@@ -142,7 +154,7 @@ public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCu
                      JOIN services_cupon sc ON sc.id = sct.service_cupon_id
                      JOIN services_offered so ON so.id = sct.service_id
                      LEFT JOIN (
-                        SELECT client_user, service_cupon_id, MAX(usage_count) AS used_count
+                        SELECT client_user, service_cupon_id, COUNT(*) AS used_count
                         FROM services_cupons_used_by_clients
                         GROUP BY client_user, service_cupon_id
                      ) used ON used.client_user = sct.client_id AND used.service_cupon_id = sct.service_cupon_id

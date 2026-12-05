@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -15,16 +16,19 @@ public interface ServiceCuponUsedByClientsRepository extends JpaRepository<Servi
     @Query(value = "SELECT COUNT(*) FROM services_cupons_used_by_clients WHERE service_cupon_id = :cuponId", nativeQuery = true)
     long countByCuponId(@Param("cuponId") Long cuponId);
 
-    /** Veces que un cliente concreto usó un cupón de servicio (desde el contador acumulado). */
+    /** Usos activos de un cliente; contar filas evita huecos al devolver contrataciones. */
     @Query(value = """
-            SELECT COALESCE(MAX(usage_count), 0) FROM services_cupons_used_by_clients
+            SELECT COUNT(*) FROM services_cupons_used_by_clients
             WHERE service_cupon_id = :cuponId AND client_user = :clientId
             """, nativeQuery = true)
     long countByCuponIdAndClientId(@Param("cuponId") Long cuponId, @Param("clientId") Long clientId);
 
-    /** Contador actual de usos de un cliente con un cupón de servicio de un admin (para incrementar al registrar uso). */
+    @Query(value = "SELECT * FROM services_cupons_used_by_clients WHERE service_cupon_id = :cuponId AND hire_id = :hireId", nativeQuery = true)
+    Optional<ServiceCuponUsedByClients> findByCuponIdAndHireId(@Param("cuponId") Long cuponId, @Param("hireId") Long hireId);
+
+    /** Contador actual de usos de un cliente con un cupón de servicio de un admin. */
     @Query(value = """
-            SELECT COALESCE(MAX(u.usage_count), 0)
+            SELECT COUNT(*)
             FROM services_cupons_used_by_clients u
                      JOIN services_cupon sc ON sc.id = u.service_cupon_id
             WHERE u.service_cupon_id = :cuponId AND u.client_user = :clientId AND sc.user_id = :adminId

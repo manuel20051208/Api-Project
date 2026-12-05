@@ -6,6 +6,7 @@ import com.apiproject.enums.HireStatus;
 import com.apiproject.repositories.professional.*;
 import com.apiproject.entities.admin.ServiceOffered;
 import com.apiproject.repositories.admin.ServiceOfferedRepository;
+import com.apiproject.services.admin.ServiceCuponService;
 import lombok.RequiredArgsConstructor;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.events.AppEvents;
@@ -33,6 +34,7 @@ public class ServiceHireService {
     private final ServiceHireReviewRepository reviews;
     private final ProfessionalProfileRepository profiles;
     private final ServiceOfferedRepository services;
+    private final ServiceCuponService serviceCupons;
     private final ProfessionalProfileService profileService;
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
@@ -55,6 +57,8 @@ public class ServiceHireService {
         // Serializa solicitudes concurrentes del mismo cliente para respetar el limite de pendientes.
         jdbc.queryForObject("SELECT id FROM clients WHERE id=? FOR UPDATE", Long.class, clientId);
         if (hires.countPending(clientId, profileId) >= 3) throw new ResponseStatusException(CONFLICT, "Maximo 3 solicitudes pendientes");
+        ServiceCuponService.HireCouponResolution cupon = request.cuponCode() == null || request.cuponCode().isBlank()
+                ? null : serviceCupons.resolveForHire(request.cuponCode(), clientId, profile.getAdminId(), request.professionalServiceId());
         ServiceHire hire = new ServiceHire();
         hire.setProfileId(profileId);
         hire.setClientId(clientId);
@@ -65,7 +69,13 @@ public class ServiceHireService {
         hire.setLongitude(request.longitude());
         hire.setScheduledFor(request.scheduledFor());
         hire.setCreatedAt(LocalDateTime.now());
-        HireDTO dto = dto(hires.saveAndFlush(hire));
+        if (cupon != null) {
+            hire.setServiceCuponId(cupon.cuponId());
+            hire.setDiscountPercent(cupon.discountPercent());
+        }
+        hire = hires.saveAndFlush(hire);
+        if (cupon != null) serviceCupons.redeemForHire(cupon, hire.getId());
+        HireDTO dto = dto(hire);
         publish(dto, AppEvents.HireChanged.CREATED, profile.getAdminId(), null);
         return dto;
     }
@@ -100,6 +110,8 @@ public class ServiceHireService {
         requireProfessional(hire, adminId);
         if (hire.getStatus() != HireStatus.PENDING) throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(target);
+        if (target == HireStatus.REJECTED && hire.getServiceCuponId() != null)
+            serviceCupons.restoreForHire(hire.getServiceCuponId(), hire.getId());
         hire.setRespondedAt(LocalDateTime.now());
         if (request != null) {
             hire.setResponseNote(request.note());
@@ -132,6 +144,8 @@ public class ServiceHireService {
         if (hire.getStatus() != HireStatus.PENDING && hire.getStatus() != HireStatus.ACCEPTED)
             throw new ResponseStatusException(CONFLICT, "Estado de contratacion invalido");
         hire.setStatus(HireStatus.CANCELLED);
+        if (hire.getServiceCuponId() != null)
+            serviceCupons.restoreForHire(hire.getServiceCuponId(), hire.getId());
         hire.setCancelledBy(professional ? ServiceHire.BY_PROFESSIONAL : ServiceHire.BY_CLIENT);
         hire.setCancelledAt(LocalDateTime.now());
         if (request != null) hire.setResponseNote(request.note());

@@ -46,6 +46,16 @@ public class NotificationStreamHub {
         send(clientKey(notification.clientId()), notification.id(), notification.tipo(), notification);
     }
 
+    /** Stream del chat (V30, /api/chat/stream): claves aparte de las notificaciones. */
+    public SseEmitter registerChat(boolean admin, Long userId) {
+        return registerKey(chatKey(admin, userId));
+    }
+
+    /** Evento del chat: name = MESSAGE | READ | TYPING. Sin id SSE (al reconectar el front vuelve a pedir la lista). */
+    public void pushChat(boolean admin, Long userId, String name, Object data) {
+        send(chatKey(admin, userId), null, name, data);
+    }
+
     /** Latido cada 25 s: mantiene viva la conexion tras proxies y limpia las muertas. */
     @Scheduled(fixedRate = 25_000)
     public void heartbeat() {
@@ -93,10 +103,9 @@ public class NotificationStreamHub {
         List<SseEmitter> emitters = emittersByRecipient.getOrDefault(key, List.of());
         for (SseEmitter emitter : emitters) {
             try {
-                emitter.send(SseEmitter.event()
-                        .id(String.valueOf(id))
-                        .name(name)
-                        .data(data, MediaType.APPLICATION_JSON));
+                SseEmitter.SseEventBuilder event = SseEmitter.event().name(name).data(data, MediaType.APPLICATION_JSON);
+                if (id != null) event.id(String.valueOf(id));
+                emitter.send(event);
             } catch (IOException | IllegalStateException e) {
                 emitters.remove(emitter); // pestaña cerrada
             }
@@ -105,6 +114,10 @@ public class NotificationStreamHub {
 
     private static String adminKey(Long adminId) {
         return "ADMIN:" + adminId;
+    }
+
+    private static String chatKey(boolean admin, Long userId) {
+        return (admin ? "CHAT:ADMIN:" : "CHAT:CLIENT:") + userId;
     }
 
     private static String clientKey(Long clientId) {

@@ -83,4 +83,17 @@ public final class AppEvents {
         public static final String CANCELLED = "CANCELLED";
         public static final String REVIEWED = "REVIEWED";
     }
+
+    /** Mensaje nuevo en un chat cliente <-> tienda (V30). Se entrega por SSE a las dos partes. */
+    public record ChatMessageSent(com.apiproject.DTOs.Chat.ChatMessageDTO message, Long clientId, Long adminId) {
+    }
+
+    /** Una parte leyo el chat: la otra ve el "visto" (readerRole: CLIENT | ADMIN). */
+    public record ChatRead(Long conversationId, String readerRole, Long clientId, Long adminId,
+                           LocalDateTime readAt) {
+    }
+
+    /** Una parte esta escribiendo (no se guarda): solo se avisa a la otra. */
+    public record ChatTyping(Long conversationId, String senderRole, Long clientId, Long adminId) {
+    }
 }

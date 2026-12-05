@@ -158,4 +158,20 @@ class SecurityRulesTest {
     void tokenFalso_401() throws Exception {
         assertEquals(401, status(as(get("/api/cupons/assignments/my"), "no-es-un-jwt")));
     }
+
+    // ===== Chat (V30) =====
+
+    @Test
+    void chat_soloElClienteAbre_ambosLeenYEscriben() throws Exception {
+        String start = "{\"adminId\": 1}";
+        assertEquals(403, status(as(post("/api/chat/conversations"), adminToken)
+                .contentType(MediaType.APPLICATION_JSON).content(start)));
+        assertAllowed(as(post("/api/chat/conversations"), clientToken)
+                .contentType(MediaType.APPLICATION_JSON).content(start));
+        assertAllowed(as(get("/api/chat/conversations"), adminToken));
+        assertAllowed(as(get("/api/chat/conversations"), clientToken));
+        assertAllowed(as(get("/api/chat/unread-count"), adminToken));
+        assertAllowed(as(post("/api/chat/conversations/1/typing"), clientToken));
+        assertEquals(401, status(get("/api/chat/conversations")));
+    }
 }

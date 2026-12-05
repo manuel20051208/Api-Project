@@ -29,7 +29,7 @@ public class NotificationController {
     @Operation(summary = "Stream SSE en vivo. Evento: name = tipo, data = {id, adminId, tipo, mensaje, leida, timestamp}")
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@AuthenticationPrincipal AuthenticatedUser admin, HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("Cache-Control", "no-cache, no-transform"); // sin no-transform el proxy de Next comprime y acumula
         response.setHeader("X-Accel-Buffering", "no"); // que nginx no acumule los eventos
         return notificationStreamHub.register(admin.id());
     }

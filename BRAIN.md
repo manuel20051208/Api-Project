@@ -142,7 +142,7 @@ Base `/api` (salvo dashboard). Auth: `Authorization: Bearer <token>`.
 | `GET /product/{productId}/admin` | Auth | Admin dueño |
 | `POST /product-images/upload/{productId}` · `DELETE /product-images/{imageId}` | ADMIN | Imágenes |
 | `GET /product-images/{productId}` | Público | Imágenes de producto |
-| `POST /sale/purchase` | CLIENT | Compra (402 si sin tarjeta activa) |
+| `POST /sale/purchase` | CLIENT | Compra (402 si sin tarjeta activa). Header opcional `Idempotency-Key`; 422 llave reusada con otro carrito; 503 + `Retry-After` si no consigue el lock en `app.purchase.lock-timeout-ms` |
 | `GET /dashboard-controller/get-data-dashboard` | ADMIN | Métricas |
 | `GET /dashboard-controller/excel` · `/pdf` | ADMIN | Reportes |
 | `GET /sales-items/show-with-no-restrinction` · `/show-with-limits` · `/client` · `/product/` | ADMIN | Historial ventas |

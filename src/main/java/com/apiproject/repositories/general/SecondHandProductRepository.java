@@ -93,8 +93,9 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
             @Param("search") String search,
             Pageable pageable);
 
-    // Bloqueamos la fila para que dos operaciones no la cambien al mismo tiempo.
-    @Query(value = "SELECT * FROM secondhand_product WHERE id IN (:ids) FOR UPDATE", nativeQuery = true)
+    // Bloqueamos las filas para que dos operaciones no las cambien al mismo tiempo. El ORDER BY
+    // fija el orden de bloqueo: dos compras con los mismos productos no se cruzan (sin deadlock).
+    @Query(value = "SELECT * FROM secondhand_product WHERE id IN (:ids) ORDER BY id FOR UPDATE", nativeQuery = true)
     List<SecondHandProduct> findAllByIdInForUpdate(@Param("ids") List<Long> ids);
 
     @Query(value = "SELECT * FROM secondhand_product WHERE id_users = :adminId ORDER BY id DESC", nativeQuery = true)

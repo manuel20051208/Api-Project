@@ -1,7 +1,10 @@
 package com.apiproject.exceptions;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +34,34 @@ import java.time.LocalDateTime;
 @RestControllerAdvice
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 public class GlobalExceptionHandler {
+
+    @Value("${app.purchase.retry-after-seconds:3}")
+    private int retryAfterSeconds;
+
+    /** Compra sin bloqueo a tiempo: 503 + Retry-After para que el front reintente sin congelarse. */
+    @ExceptionHandler(PurchaseBusyException.class)
+    public ResponseEntity<ApiError> handlePurchaseBusy(PurchaseBusyException ex, HttpServletRequest request) {
+        return withRetryAfter(buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request),
+                ex.getRetryAfterSeconds());
+    }
+
+    /** Bloqueo/deadlock fuera de la puerta de compras (p. ej. al hacer commit o en un cupon): misma respuesta. */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleLockFailure(PessimisticLockingFailureException ex, HttpServletRequest request) {
+        String message = "Estamos procesando demasiadas operaciones en este momento. Intenta nuevamente en "
+                + retryAfterSeconds + " segundos.";
+        return withRetryAfter(buildResponse(HttpStatus.SERVICE_UNAVAILABLE, message, request), retryAfterSeconds);
+    }
+
+    @ExceptionHandler(IdempotencyKeyReusedException.class)
+    public ResponseEntity<ApiError> handleIdempotencyKeyReused(IdempotencyKeyReusedException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidIdempotencyKeyException.class)
+    public ResponseEntity<ApiError> handleInvalidIdempotencyKey(InvalidIdempotencyKeyException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiError> handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
@@ -114,6 +145,13 @@ public class GlobalExceptionHandler {
                 .status(status)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(error);
+    }
+
+    private ResponseEntity<ApiError> withRetryAfter(ResponseEntity<ApiError> response, int seconds) {
+        return ResponseEntity.status(response.getStatusCode())
+                .headers(response.getHeaders())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+                .body(response.getBody());
     }
 
     private String resolveBadRequestMessage(Exception ex) {

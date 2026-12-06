@@ -90,9 +90,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("productId") Long productId,
             Pageable pageable);
 
-    // Bloqueamos la fila para que dos operaciones no la cambien al mismo tiempo.
+    // Bloqueamos las filas para que dos operaciones no las cambien al mismo tiempo. El ORDER BY
+    // fija el orden de bloqueo: dos compras con los mismos productos no se cruzan (sin deadlock).
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT p FROM Product p WHERE p.id IN :ids")
+    @Query("SELECT p FROM Product p WHERE p.id IN :ids ORDER BY p.id")
     List<Product> findAllByIdInForUpdate(@Param("ids") List<Long> ids);
 
     @Query(value = "SELECT * FROM users u LEFT JOIN products p ON u.id = p.id_users " +

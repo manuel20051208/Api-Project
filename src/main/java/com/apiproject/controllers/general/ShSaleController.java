@@ -8,6 +8,7 @@ import com.apiproject.DTOs.General.ShPurchaseRequestDTO;
 import com.apiproject.DTOs.General.ShPurchaseResponseDTO;
 import com.apiproject.repositories.projection.ShSaleHistoryProjection;
 import com.apiproject.security.AuthenticatedUser;
+import com.apiproject.services.general.PurchaseGuardService;
 import com.apiproject.services.general.SaleCancellationService;
 import com.apiproject.services.general.ShSaleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,15 +32,20 @@ import java.util.List;
 @RequestMapping("/api/sh-sale")
 public class ShSaleController {
     private final ShSaleService shSaleService;
+    private final PurchaseGuardService purchaseGuardService;
     private final SaleCancellationService saleCancellationService;
 
-    @Operation(summary = "Compra de segunda mano con tarjeta activa; cupon opcional que debe cubrir todo el carrito")
+    @Operation(
+            summary = "Compra de segunda mano con tarjeta activa; cupon opcional que debe cubrir todo el carrito",
+            description = "Header opcional Idempotency-Key: reintentar con la misma llave devuelve la misma compra (422 si el carrito cambia). 503 + Retry-After si hay demasiadas compras simultaneas."
+    )
     @PostMapping("/purchase")
     public ShPurchaseResponseDTO purchase(
             @RequestBody ShPurchaseRequestDTO requestDTO,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser
     ) {
-        return shSaleService.purchase(requestDTO, authenticatedUser.id());
+        return purchaseGuardService.purchaseSecondHand(requestDTO, authenticatedUser.id(), idempotencyKey);
     }
 
     @Operation(

@@ -36,7 +36,7 @@ API REST de **inventario y ventas** (`ApiJuegoInventario`) para una tienda con:
 ApiProject/
 ├── src/main/java/com/apiproject/
 │   ├── ApiProjectApplication.java     # Entry point
-│   ├── config/        # SecurityConfig, CloudinaryConfig, SwaggerConfig, CacheConstants
+│   ├── config/        # SecurityConfig, CloudinaryConfig, SwaggerConfig, CacheConstants, AfterCommit
 │   ├── controllers/   # admin/ · client/ · general/
 │   ├── services/      # admin/ · client/ · general/ · reportGenerator/
 │   ├── repositories/  # admin/ · client/ · general/ · projection/ · reportGenerator/
@@ -282,6 +282,7 @@ El esquema se gestiona con **Flyway** (única fuente de verdad): migraciones ver
 - **Dev local**: `spring.config.import=optional:file:./.env[.properties]` carga el `.env` de la raíz (sin spring-dotenv). En Docker/CI/VM el archivo no existe y la línea se ignora (`optional:`), ahí las variables llegan inyectadas por entorno.
 - Datasource: `jdbc:postgresql://localhost:5432/apiproject` (en contenedor se inyecta `DB_URL`); JPA `show-sql`/`format_sql` = `${JPA_SHOW_SQL:false}` (apagado en prod; en local `JPA_SHOW_SQL=true` en `.env`) + batch 50 + **`ddl-auto=validate`**; **Flyway** (`locations=classpath:db/migration`, `baseline-on-migrate=true`, `baseline-version=0`); multipart 30MB, OAuth2 Google (admin/client), Swagger on. Pool Hikari acotado (`maximum-pool-size=6`, `minimum-idle=2`) por la VM de 1 GB.
 - **Caché acotado**: `spring.cache.type=caffeine` + `spring.cache.caffeine.spec=maximumSize=100,expireAfterWrite=10m`. Sin esto Spring usaba `ConcurrentMapCacheManager` (sin límite ni expiración) y las keys paginadas (historial, dashboard, ventas) crecían hasta llenar la RAM del contenedor.
+- **Invalidar tras el commit** (2026-12-05): compra normal/SH y cancelaciones NO usan `@CacheEvict` (corría antes del commit y una lectura en esa ventana re-cacheaba datos viejos 10 min). Usan `SalesCacheInvalidator.clearSalesCachesAfterCommit()` (historial, dashboard, sales, saleSummary, best_*) y `ProductService.refreshCachesAfterStockChange` difiere sus put/evict con `config/AfterCommit.run(...)` (afterCommit; nada si hay rollback). `MaterializedViewRefreshService` limpia `best_clients`/`best_products` tras cada `REFRESH`. Código limpio: imports, sin nombres calificados en el código.
 - Variables de entorno (locales: las toma del `.env` importado; en CI y VM se inyectan directo): `DB_URL` (`DB_HOST`+`DB_PORT`+`DB_NAME`), `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET_KEY`, `JWT_EXPIRATION_MS`, `CLOUDINARY_CLOUD_NAME/API_KEY/API_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `URL_FOR_REQUESTING_AND_RESPONSIVES` (CORS), `DB_SSLMODE`. (`BASIC_AUTH_USERNAME/PASSWORD` ya no se leen: `spring.security.user.*` se eliminó porque httpBasic/formLogin están deshabilitados.)
 
 ## 9. Docker

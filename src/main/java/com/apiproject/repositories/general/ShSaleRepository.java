@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Consultamos ventas de segunda mano y bloqueamos sus filas cuando una operación puede cruzarse con otra. */
 @Repository
 public interface ShSaleRepository extends JpaRepository<ShSale, Long> {
 

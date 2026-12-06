@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Traemos mensajes por tramos y marcamos los del otro participante como leídos. */
 public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> {
 
     /** Los mas nuevos primero; beforeId pagina hacia atras (null = desde el ultimo). */

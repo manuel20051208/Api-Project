@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos el ítem de segunda mano con precio, descuento y estado sin cargar la entidad completa. */
 public interface ShSaleHistoryProjection {
     Long getId();
     Long getSaleId();

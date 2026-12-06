@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las asignaciones de cupones de segunda mano y sus límites por cliente. */
 @Repository
 public interface ShProductCuponToAClientRepository extends JpaRepository<ShProductCuponToAClient, Long> {
 

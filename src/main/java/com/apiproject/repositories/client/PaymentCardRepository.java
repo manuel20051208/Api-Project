@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las tarjetas visibles del cliente y cambiamos su estado si le pertenecen. */
 @Repository
 public interface PaymentCardRepository extends JpaRepository<PaymentCard, Long> {
     boolean existsByUserClientIdAndActiveTrue(Long clientId);

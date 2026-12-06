@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las conversaciones con su último mensaje y los no leídos. */
 public interface ChatConversationRepository extends JpaRepository<ChatConversation, Long> {
 
     Optional<ChatConversation> findByClientIdAndAdminId(Long clientId, Long adminId);

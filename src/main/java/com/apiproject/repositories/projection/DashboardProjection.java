@@ -2,6 +2,7 @@ package com.apiproject.repositories.projection;
 
 import java.math.BigDecimal;
 
+/** Recibimos los totales y datos mensuales del dashboard sin cargar la entidad completa. */
 public interface DashboardProjection {
     Long getUserId();
     Integer getMonthNumber();

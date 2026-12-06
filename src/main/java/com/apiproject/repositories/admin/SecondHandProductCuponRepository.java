@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/** Traemos los productos de segunda mano cubiertos por cada cupón. */
 @Repository
 public interface SecondHandProductCuponRepository extends JpaRepository<SecondHandProductCuponsApplied, Long> {
 

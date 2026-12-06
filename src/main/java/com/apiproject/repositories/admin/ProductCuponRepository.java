@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/** Traemos los productos cubiertos por cada cupón para validar dónde aplica. */
 @Repository
 public interface ProductCuponRepository extends JpaRepository<ProductCuponApplied, Long> {
 

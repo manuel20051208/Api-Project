@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos la fila de venta usada en el reporte sin cargar la entidad completa. */
 public interface ReportDashboardProjection {
 
     Long getUserId();

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Consultamos productos de segunda mano y bloqueamos sus filas cuando una operación puede cruzarse con otra. */
 @Repository
 public interface SecondHandProductRepository extends JpaRepository<SecondHandProduct, Long> {
 
@@ -92,6 +93,7 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
             @Param("search") String search,
             Pageable pageable);
 
+    // Bloqueamos la fila para que dos operaciones no la cambien al mismo tiempo.
     @Query(value = "SELECT * FROM secondhand_product WHERE id IN (:ids) FOR UPDATE", nativeQuery = true)
     List<SecondHandProduct> findAllByIdInForUpdate(@Param("ids") List<Long> ids);
 
@@ -101,6 +103,7 @@ public interface SecondHandProductRepository extends JpaRepository<SecondHandPro
     @Query(value = "SELECT COUNT(*) > 0 FROM secondhand_product WHERE id = :id AND id_users = :adminId", nativeQuery = true)
     boolean existsByIdAndOwner(@Param("id") Long id, @Param("adminId") Long adminId);
 
+    // Descontamos solo si queda cantidad; cero filas afectadas nos avisa que se agotó.
     @Modifying
     @Transactional
     @Query(value = "UPDATE secondhand_product SET stock = stock - :quantity WHERE id = :id AND stock >= :quantity", nativeQuery = true)

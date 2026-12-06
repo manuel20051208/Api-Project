@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
+/** Consultamos tokens de renovación para validar su estado antes de usarlos. */
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
 
     /** LOCK: dos /refresh simultaneos con el mismo token no pueden rotarlo los dos. */
@@ -25,6 +26,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     int revokeAllActive(@Param("userId") Long userId, @Param("accountType") String accountType,
                         @Param("now") LocalDateTime now);
 
+    // Limpiamos registros que ya no sirven para que no sigan apareciendo en consultas.
     @Modifying
     @Query(value = "DELETE FROM refresh_tokens WHERE expires_at < :cutoff", nativeQuery = true)
     int deleteExpiredBefore(@Param("cutoff") LocalDateTime cutoff);

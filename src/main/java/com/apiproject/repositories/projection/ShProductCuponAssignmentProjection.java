@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos el cupón de segunda mano con producto y cliente sin cargar la entidad completa. */
 public interface ShProductCuponAssignmentProjection {
     Long getId();
     Long getClientId();

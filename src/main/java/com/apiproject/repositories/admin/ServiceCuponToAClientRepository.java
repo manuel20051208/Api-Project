@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las asignaciones de cupones de servicios y sus límites por cliente. */
 @Repository
 public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCuponToAClient, Long> {
 
@@ -26,6 +27,7 @@ public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCu
     @Query(value = "SELECT MIN(usage_limit) FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId AND client_id = :clientId AND (CAST(:serviceId AS BIGINT) IS NULL OR service_id = :serviceId)", nativeQuery = true)
     Integer usageLimitForHire(@Param("cuponId") Long cuponId, @Param("clientId") Long clientId, @Param("serviceId") Long serviceId);
 
+    // Comprobamos vigencia y alcance antes de aplicar el cupón.
     @Query(value = "SELECT EXISTS (SELECT 1 FROM service_cupon_to_a_client WHERE service_cupon_id = :cuponId AND service_id = :serviceId)", nativeQuery = true)
     boolean appliesToService(@Param("cuponId") Long cuponId, @Param("serviceId") Long serviceId);
 

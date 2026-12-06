@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Consultamos cupones de servicios para validar su estado antes de usarlos. */
 @Repository
 public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long> {
 
@@ -45,6 +46,7 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
     @Query(value = "SELECT * FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) LIMIT 1", nativeQuery = true)
     Optional<ServiceCupon> findByCodeAndOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
 
+    // Bloqueamos la fila para que dos operaciones no la cambien al mismo tiempo.
     @Query(value = "SELECT * FROM services_cupon WHERE user_id = :ownerId AND LOWER(service_cupon_code) = LOWER(:code) LIMIT 1 FOR UPDATE", nativeQuery = true)
     Optional<ServiceCupon> lockByCodeAndOwner(@Param("code") String code, @Param("ownerId") Long ownerId);
 
@@ -75,6 +77,7 @@ public interface ServiceCuponRepository extends JpaRepository<ServiceCupon, Long
     @Query(value = "UPDATE services_cupon SET quantity = quantity - 1 WHERE id = :id AND (quantity IS NULL OR quantity > 0)", nativeQuery = true)
     int decrementQuantity(@Param("id") Long id);
 
+    // Devolvemos una unidad cuando se revierte un canje de cantidad limitada.
     @Modifying
     @Transactional
     @Query(value = "UPDATE services_cupon SET quantity = quantity + 1 WHERE id = :id AND quantity IS NOT NULL", nativeQuery = true)

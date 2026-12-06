@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Consultamos cupones de segunda mano para validar su estado antes de usarlos. */
 @Repository
 public interface SecondHandCuponRepository extends JpaRepository<SecondHandCupon, Long> {
 

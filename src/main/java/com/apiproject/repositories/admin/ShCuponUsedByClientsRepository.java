@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Contamos los usos de cupones de segunda mano por cliente para respetar el límite. */
 @Repository
 public interface ShCuponUsedByClientsRepository extends JpaRepository<ShCuponUsedByClients, Long> {
 

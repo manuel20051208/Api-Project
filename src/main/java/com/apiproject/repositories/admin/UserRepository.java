@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Buscamos admins por id o correo y actualizamos sus credenciales al verificar la cuenta. */
 @Repository
 public interface UserRepository extends JpaRepository<UserAdmin, Long> {
     Optional<UserAdmin> findById(Long id);

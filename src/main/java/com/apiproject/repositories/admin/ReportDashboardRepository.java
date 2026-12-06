@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Sacamos las filas de ventas que alimentan los reportes Excel y PDF. */
 public interface ReportDashboardRepository extends
         Repository<ReportDashboard, Integer> {
 

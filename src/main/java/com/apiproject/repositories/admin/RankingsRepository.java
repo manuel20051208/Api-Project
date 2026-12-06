@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Traemos los mejores clientes y productos del admin, del histórico o del rango pedido. */
 public interface RankingsRepository extends JpaRepository<UserAdmin, Long> {
     // ---- Historico completo: vistas materializadas (refresco cada 5 min) ----
 

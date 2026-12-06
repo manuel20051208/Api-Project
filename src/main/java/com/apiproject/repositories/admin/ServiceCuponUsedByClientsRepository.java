@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
+/** Contamos los usos de cupones de servicios por cliente para respetar el límite. */
 @Repository
 public interface ServiceCuponUsedByClientsRepository extends JpaRepository<ServiceCuponUsedByClients, Long> {
 

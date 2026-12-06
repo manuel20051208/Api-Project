@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDate;
 
+/** Recibimos el ítem vendido con cliente, producto y tipo de venta sin cargar la entidad completa. */
 public interface SaleItemViewProjection {
     Long getId();
     Long getUserId();

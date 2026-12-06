@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Consultamos productos y bloqueamos sus filas cuando una operación puede cruzarse con otra. */
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
     Optional<Product> findByNameIgnoreCase(String name);
@@ -89,6 +90,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             @Param("productId") Long productId,
             Pageable pageable);
 
+    // Bloqueamos la fila para que dos operaciones no la cambien al mismo tiempo.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Product p WHERE p.id IN :ids")
     List<Product> findAllByIdInForUpdate(@Param("ids") List<Long> ids);

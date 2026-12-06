@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
-@org.springframework.stereotype.Repository
 // quitamos el extends de JPA para aligerar la api y no cargar metodos del ORM (save(), delete() e.t.c...)
 public interface ClientsSummaryViewRepository
         extends Repository<UserClient, Long> {

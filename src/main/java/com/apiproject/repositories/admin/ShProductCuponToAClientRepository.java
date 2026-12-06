@@ -2,6 +2,7 @@ package com.apiproject.repositories.admin;
 
 import com.apiproject.entities.admin.ShProductCuponToAClient;
 import com.apiproject.repositories.projection.CouponAssignmentProjection;
+import com.apiproject.repositories.projection.CuponUsageProjection;
 import com.apiproject.repositories.projection.ShProductCuponAssignmentProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ShProductCuponToAClientRepository extends JpaRepository<ShProductCuponToAClient, Long> {
@@ -129,7 +131,7 @@ public interface ShProductCuponToAClientRepository extends JpaRepository<ShProdu
               AND (sc.quantity IS NULL OR sc.quantity > 0)
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<com.apiproject.repositories.projection.CuponUsageProjection>
+    Optional<CuponUsageProjection>
     findValidForClientAndProduct(
             @Param("clientId") Long clientId,
             @Param("productId") Long productId,
@@ -141,7 +143,7 @@ public interface ShProductCuponToAClientRepository extends JpaRepository<ShProdu
             WHERE client_id = :clientId AND sh_cupons_id = :cuponId
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<Integer> findUsageLimitByClientAndCupon(
+    Optional<Integer> findUsageLimitByClientAndCupon(
             @Param("clientId") Long clientId,
             @Param("cuponId") Long cuponId);
 
@@ -170,7 +172,7 @@ public interface ShProductCuponToAClientRepository extends JpaRepository<ShProdu
             WHERE sc.user_id = :adminId AND spct.client_id = :clientId AND spct.sh_product_id = :productId
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<ShProductCuponAssignmentProjection> findByAdminAndClientAndShProduct(
+    Optional<ShProductCuponAssignmentProjection> findByAdminAndClientAndShProduct(
             @Param("adminId") Long adminId,
             @Param("clientId") Long clientId,
             @Param("productId") Long productId);

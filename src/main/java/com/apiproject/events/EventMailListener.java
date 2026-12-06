@@ -19,6 +19,7 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -160,8 +161,8 @@ public class EventMailListener {
         }
     }
 
-    private static final java.time.format.DateTimeFormatter DATE_TIME =
-            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter DATE_TIME =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private static String shorten(String text) {
         if (text == null) {
@@ -191,7 +192,7 @@ public class EventMailListener {
         }
     }
 
-    private void safeSendAdmin(com.apiproject.entities.admin.UserAdmin admin, Kind kind, String subject, ContentSupplier content) {
+    private void safeSendAdmin(UserAdmin admin, Kind kind, String subject, ContentSupplier content) {
         if (!StringUtils.hasText(admin.getEmail()) || !admin.isEmailVerified()) {
             return; // solo a correos verificados
         }

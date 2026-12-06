@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -115,8 +116,8 @@ class SecondHandMetricsViewsTest {
                 """, clientId, adminId);
 
         List<DashboardProjection> rows = dashboardRepository.findByUserIdBetween(adminId,
-                java.time.LocalDate.now().withDayOfYear(1).atStartOfDay(),
-                java.time.LocalDate.now().plusDays(1).atStartOfDay());
+                LocalDate.now().withDayOfYear(1).atStartOfDay(),
+                LocalDate.now().plusDays(1).atStartOfDay());
         DashboardProjection first = rows.getFirst();
         assertEquals(0, new BigDecimal("230.00").compareTo(first.getTotalSales()));
         assertEquals(1L, first.getTotalProducts());  // catalogo de 1 producto, no 1 x meses

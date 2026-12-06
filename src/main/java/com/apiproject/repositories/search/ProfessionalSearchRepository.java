@@ -3,6 +3,7 @@ package com.apiproject.repositories.search;
 import com.apiproject.DTOs.Professional.ProfessionalOfferingDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
@@ -10,6 +11,7 @@ import java.sql.Array;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -65,7 +67,7 @@ public class ProfessionalSearchRepository {
         if (profileIds.isEmpty()) return List.of();
         String q = query.toLowerCase();
         String like = "%" + ProductSearchRepository.escapeLike(q) + "%";
-        String[] tokens = java.util.Arrays.stream(q.split("[^\\p{L}]+"))
+        String[] tokens = Arrays.stream(q.split("[^\\p{L}]+"))
                 .filter(token -> token.length() >= 3).toArray(String[]::new);
         return jdbc.query(con -> {
             var ps = con.prepareStatement("""
@@ -125,7 +127,7 @@ public class ProfessionalSearchRepository {
             Array array = ids(con, profileIds);
             ps.setArray(1, array); ps.setArray(2, array); ps.setArray(3, array);
             return ps;
-        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> result.put(rs.getLong(1),
+        }, (RowCallbackHandler) rs -> result.put(rs.getLong(1),
                 new Trust(rs.getObject(2, Double.class), rs.getLong(3), rs.getLong(4))));
         return result;
     }

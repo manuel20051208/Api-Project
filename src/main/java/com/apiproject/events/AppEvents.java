@@ -1,5 +1,7 @@
 package com.apiproject.events;
 
+import com.apiproject.DTOs.Chat.ChatMessageDTO;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -85,7 +87,7 @@ public final class AppEvents {
     }
 
     /** Mensaje nuevo en un chat cliente <-> tienda (V30). Se entrega por SSE a las dos partes. */
-    public record ChatMessageSent(com.apiproject.DTOs.Chat.ChatMessageDTO message, Long clientId, Long adminId) {
+    public record ChatMessageSent(ChatMessageDTO message, Long clientId, Long adminId) {
     }
 
     /** Una parte leyo el chat: la otra ve el "visto" (readerRole: CLIENT | ADMIN). */

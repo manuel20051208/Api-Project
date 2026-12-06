@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-@org.springframework.stereotype.Repository
 public interface ReportDashboardRepository extends
         Repository<ReportDashboard, Integer> {
 

@@ -16,6 +16,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.util.StringUtils;
 
 import java.math.RoundingMode;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Notificaciones en la app (admin y cliente) para cupones asignados, cancelaciones, resenas y
@@ -132,8 +133,8 @@ public class AppEventNotificationListener {
         }
     }
 
-    private static final java.time.format.DateTimeFormatter HIRE_DATE =
-            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+    private static final DateTimeFormatter HIRE_DATE =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private void notifyClient(Long clientId, String type, String message) {
         if (clientId != null) {

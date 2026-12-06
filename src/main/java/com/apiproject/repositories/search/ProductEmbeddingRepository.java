@@ -7,7 +7,9 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Array;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -46,8 +48,8 @@ public class ProductEmbeddingRepository {
     }
 
     /** content_hash de varios productos de un tipo en una sola consulta (reindexado por paginas). */
-    public java.util.Map<Long, String> hashes(String productType, Collection<Long> productIds) {
-        java.util.Map<Long, String> out = new java.util.HashMap<>();
+    public Map<Long, String> hashes(String productType, Collection<Long> productIds) {
+        Map<Long, String> out = new HashMap<>();
         if (productIds.isEmpty()) {
             return out;
         }

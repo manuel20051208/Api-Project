@@ -2,6 +2,7 @@ package com.apiproject.repositories.admin;
 
 import com.apiproject.entities.admin.ProductCuponToAClient;
 import com.apiproject.repositories.projection.CouponAssignmentProjection;
+import com.apiproject.repositories.projection.CuponUsageProjection;
 import com.apiproject.repositories.projection.ProductCuponAssignmentProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProductCuponToAClientRepository extends JpaRepository<ProductCuponToAClient, Long> {
@@ -147,7 +149,7 @@ public interface ProductCuponToAClientRepository extends JpaRepository<ProductCu
             WHERE ct.user_id = :adminId AND pct.client_id = :clientId AND pct.product_id = :productId
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<ProductCuponAssignmentProjection> findByAdminAndClientAndProduct(
+    Optional<ProductCuponAssignmentProjection> findByAdminAndClientAndProduct(
             @Param("adminId") Long adminId,
             @Param("clientId") Long clientId,
             @Param("productId") Long productId);
@@ -164,7 +166,7 @@ public interface ProductCuponToAClientRepository extends JpaRepository<ProductCu
               AND (ct.quantity IS NULL OR ct.quantity > 0)
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<com.apiproject.repositories.projection.CuponUsageProjection>
+    Optional<CuponUsageProjection>
     findValidForClientAndProduct(
             @Param("clientId") Long clientId,
             @Param("productId") Long productId,
@@ -176,7 +178,7 @@ public interface ProductCuponToAClientRepository extends JpaRepository<ProductCu
             WHERE client_id = :clientId AND cupon_id = :cuponId
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<Integer> findUsageLimitByClientAndCupon(
+    Optional<Integer> findUsageLimitByClientAndCupon(
             @Param("clientId") Long clientId,
             @Param("cuponId") Long cuponId);
 

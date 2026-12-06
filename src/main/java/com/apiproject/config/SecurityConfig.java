@@ -3,6 +3,8 @@ package com.apiproject.config;
 import com.apiproject.security.JwtAuthenticationFilter;
 import com.apiproject.security.McpApiKeyAuthenticationFilter;
 import com.apiproject.security.OAuth2SuccessHandler;
+import com.apiproject.services.admin.McpApiKeyService;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,7 +39,7 @@ import java.util.List;
 public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final OAuth2SuccessHandler oAuth2SuccessHandler;
-    private final com.apiproject.services.admin.McpApiKeyService mcpApiKeyService;
+    private final McpApiKeyService mcpApiKeyService;
 
     @Value("${cors.allowed-origin}")
     private String URL;
@@ -81,7 +83,7 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                 // El SSE (/api/notification/stream) responde en un dispatch ASYNC: la
                                 // peticion original ya paso la autorizacion, el redispatch no trae JWT.
-                                .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
+                                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                                 .requestMatchers(
                                         "/swagger-ui/**",
                                         "/v3/api-docs/**",

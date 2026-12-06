@@ -11,7 +11,6 @@ import org.springframework.data.repository.Repository;
 import java.util.List;
 
 // quitamos el extends de JPA para aligerar la api y no cargar metodos del ORM (save(), delete() e.t.c...)
-@org.springframework.stereotype.Repository
 public interface SaleItemViewRepository extends Repository<Sale, Long> {
     @Query(value = "SELECT * FROM view_of_sales" +
             " WHERE client_name = :clientName AND user_id = :userId", nativeQuery = true)

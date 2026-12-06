@@ -1,5 +1,6 @@
 package com.apiproject.security;
 
+import com.apiproject.services.auth.AccessTokenDenylistService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
@@ -27,7 +29,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      */
 
     private final JwtService jwtService;
-    private final com.apiproject.services.auth.AccessTokenDenylistService accessTokenDenylistService;
+    private final AccessTokenDenylistService accessTokenDenylistService;
     /**
      * Método principal del filtro. Spring lo llama en cada petición HTTP.
      *
@@ -93,7 +95,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     .orElse(false)) {
                 // Token revocado por logout: se trata como anonimo (la regla de la ruta dara 401)
                 log.warn("JWT revocado (logout) -> method={} uri={}", request.getMethod(), request.getRequestURI());
-                parsedUserOptional = java.util.Optional.empty();
+                parsedUserOptional = Optional.empty();
             }
             parsedUserOptional.ifPresent(authenticatedUser -> {
 

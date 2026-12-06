@@ -10,7 +10,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Collection;
 
-@org.springframework.stereotype.Repository
 public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
 
     /** Telefonos de las tiendas seleccionadas en una sola consulta. */
@@ -83,5 +82,5 @@ public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
             """, nativeQuery = true)
     List<NearbyStoreProjection> findStoresByIds(@Param("lat") double lat,
                                                 @Param("lng") double lng,
-                                                @Param("ids") java.util.Collection<Long> ids);
+                                                @Param("ids") Collection<Long> ids);
 }

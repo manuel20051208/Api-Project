@@ -2,6 +2,7 @@ package com.apiproject.repositories.admin;
 
 import com.apiproject.entities.admin.ServiceCuponToAClient;
 import com.apiproject.repositories.projection.CouponAssignmentProjection;
+import com.apiproject.repositories.projection.CuponUsageProjection;
 import com.apiproject.repositories.projection.ServiceCuponAssignmentProjection;
 import jakarta.transaction.Transactional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -11,6 +12,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCuponToAClient, Long> {
@@ -117,7 +119,7 @@ public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCu
               AND (sc.quantity IS NULL OR sc.quantity > 0)
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<com.apiproject.repositories.projection.CuponUsageProjection>
+    Optional<CuponUsageProjection>
     findValidForClientAndService(
             @Param("clientId") Long clientId,
             @Param("serviceId") Long serviceId,
@@ -136,7 +138,7 @@ public interface ServiceCuponToAClientRepository extends JpaRepository<ServiceCu
             WHERE sc.user_id = :adminId AND sct.client_id = :clientId AND sct.service_id = :serviceId
             LIMIT 1
             """, nativeQuery = true)
-    java.util.Optional<ServiceCuponAssignmentProjection> findByAdminAndClientAndService(
+    Optional<ServiceCuponAssignmentProjection> findByAdminAndClientAndService(
             @Param("adminId") Long adminId,
             @Param("clientId") Long clientId,
             @Param("serviceId") Long serviceId);

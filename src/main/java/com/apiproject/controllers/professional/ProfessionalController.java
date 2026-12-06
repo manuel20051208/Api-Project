@@ -9,13 +9,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDate;
+
 import static org.springframework.http.HttpStatus.CREATED;
+import static org.springframework.http.HttpStatus.OK;
 
 @Tag(name = "Profesionales", description = "Perfil de servicios del negocio (ADMIN), ficha publica y confianza")
 @RestController
@@ -37,7 +41,7 @@ public class ProfessionalController {
     @PutMapping("/me")
     public ResponseEntity<ProfessionalProfileDTO> upsert(@AuthenticationPrincipal AuthenticatedUser user, @Valid @RequestBody ProfessionalProfileRequestDTO body) {
         ProfessionalProfileService.UpsertResult result = profiles.upsert(user.id(), body);
-        return ResponseEntity.status(result.created() ? CREATED : org.springframework.http.HttpStatus.OK).body(result.profile());
+        return ResponseEntity.status(result.created() ? CREATED : OK).body(result.profile());
     }
 
     @Operation(summary = "Subir la foto del negocio desde el perfil de servicios (ADMIN)",
@@ -77,8 +81,8 @@ public class ProfessionalController {
                     + "completadas, ticket promedio, confianza, serie diaria y servicios mas contratados.")
     @GetMapping("/me/dashboard")
     public ProfessionalDashboardDTO dashboard(@AuthenticationPrincipal AuthenticatedUser user,
-                                              @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
-                                              @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return dashboard.dashboard(user.id(), from, to);
     }
 

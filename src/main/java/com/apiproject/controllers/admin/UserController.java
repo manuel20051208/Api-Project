@@ -1,8 +1,10 @@
 package com.apiproject.controllers.admin;
 
-import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
+import com.apiproject.DTOs.Admin.BusinessModulesRequestDTO;
 import com.apiproject.DTOs.Admin.UpdateAdminRequestDTO;
+import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
+import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
 import com.apiproject.DTOs.Auth.LoginAdminRequestDTO;
 import com.apiproject.DTOs.Auth.LoginAdminResponseDTO;
 import com.apiproject.DTOs.Auth.RegisterAdminRequestDTO;
@@ -12,6 +14,7 @@ import com.apiproject.services.admin.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -58,9 +61,9 @@ public class UserController {
             description = "Body { currentPassword, newPassword } (min 8). 204 si cambia; 400 si la actual no "
                     + "coincide, falta un campo o la nueva es corta/igual. Cierra todas sus sesiones (refresh tokens).")
     @PatchMapping("/change-password")
-    @ResponseStatus(org.springframework.http.HttpStatus.NO_CONTENT)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(
-            @RequestBody com.apiproject.DTOs.Auth.ChangePasswordRequestDTO request,
+            @RequestBody ChangePasswordRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
         userService.changePassword(authenticatedUser.id(), request);
     }
@@ -81,7 +84,7 @@ public class UserController {
                     + "profesional queda inactivo (no se borra). Devuelve el perfil del admin.")
     @PatchMapping("/business-modules")
     public UserResponseDTO updateBusinessModules(
-            @RequestBody com.apiproject.DTOs.Admin.BusinessModulesRequestDTO request,
+            @RequestBody BusinessModulesRequestDTO request,
             @AuthenticationPrincipal AuthenticatedUser authenticatedUser) {
         return userService.updateBusinessModules(authenticatedUser.id(), request);
     }

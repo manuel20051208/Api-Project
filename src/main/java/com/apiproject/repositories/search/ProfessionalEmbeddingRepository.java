@@ -2,6 +2,7 @@ package com.apiproject.repositories.search;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Array;
@@ -28,7 +29,7 @@ public class ProfessionalEmbeddingRepository {
             var ps = con.prepareStatement("SELECT profile_id, content_hash FROM professional_embeddings WHERE profile_id = ANY(?)");
             ps.setArray(1, con.createArrayOf("bigint", profileIds.toArray()));
             return ps;
-        }, (org.springframework.jdbc.core.RowCallbackHandler) rs -> result.put(rs.getLong(1), rs.getString(2)));
+        }, (RowCallbackHandler) rs -> result.put(rs.getLong(1), rs.getString(2)));
         return result;
     }
 

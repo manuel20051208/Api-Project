@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * Tools del servidor MCP: lo que una IA puede hacer con la API. El starter de Spring AI encuentra
@@ -81,7 +82,7 @@ public class SalesMcpTools {
             @McpToolParam(required = false, description = "Fecha final inclusiva, yyyy-MM-dd") String to) {
         List<TheThreeBestClients> rows = rankingsService.getBestClients(
                 requireAdmin(), parseDate("from", from), parseDate("to", to));
-        return java.util.stream.IntStream.range(0, rows.size())
+        return IntStream.range(0, rows.size())
                 .mapToObj(i -> new TopClient(i + 1, rows.get(i).name(), rows.get(i).amountOfBuys()))
                 .toList();
     }
@@ -97,7 +98,7 @@ public class SalesMcpTools {
             @McpToolParam(required = false, description = "Fecha final inclusiva, yyyy-MM-dd") String to) {
         List<TheThreeBestProducts> rows = rankingsService.getBestProducts(
                 requireAdmin(), parseDate("from", from), parseDate("to", to));
-        return java.util.stream.IntStream.range(0, rows.size())
+        return IntStream.range(0, rows.size())
                 .mapToObj(i -> new TopProduct(i + 1, rows.get(i).name(), rows.get(i).productType(), rows.get(i).amountOfBuys()))
                 .toList();
     }

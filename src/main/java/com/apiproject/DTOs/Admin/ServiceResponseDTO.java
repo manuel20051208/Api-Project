@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import com.apiproject.entities.admin.ServiceOffered;
 
+/** Devolvemos el servicio ofrecido con su precio y unidad de cobro. */
 public record ServiceResponseDTO(
         Long id,
         String nameOfService,

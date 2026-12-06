@@ -5,6 +5,7 @@ import com.apiproject.enums.Status;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos el detalle de un producto vendido dentro de una venta. */
 public record SaleItemResponseDTO(
         Long id,
         String name,

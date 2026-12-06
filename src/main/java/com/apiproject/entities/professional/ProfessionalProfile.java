@@ -10,8 +10,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
- * Perfil de un profesional independiente (V27): una persona (cuenta CLIENT) que ofrece sus servicios
- * y puede ser contratada por otros clientes. Uno por cliente (uk_professional_profiles_client).
+ * Perfil de un profesional (V27/V29): una tienda (cuenta ADMIN) que ofrece sus servicios
+ * y puede ser contratada por clientes. Guardamos uno por admin.
  */
 @Entity
 @DynamicUpdate

@@ -2,6 +2,7 @@ package com.apiproject.DTOs.Admin;
 
 import com.apiproject.entities.admin.SecondHandProductImage;
 
+/** Devolvemos la imagen de segunda mano con su URL y orden para el catalogo. */
 public record ShProductImageDTO(
         Long id,
         String fileName,

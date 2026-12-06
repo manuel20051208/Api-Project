@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos el cupon de servicio que le asignamos a un cliente. */
 public record ServiceCuponToClientResponseDTO(
         Long id,
         Long clientId,

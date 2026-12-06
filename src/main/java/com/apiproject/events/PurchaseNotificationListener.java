@@ -27,6 +27,7 @@ public class PurchaseNotificationListener {
     private final NotificationService notificationService;
     private final ClientNotificationService clientNotificationService;
 
+    // Avisamos a tiendas y cliente despues de confirmar la compra.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onPurchaseCompleted(PurchaseCompletedEvent event) {

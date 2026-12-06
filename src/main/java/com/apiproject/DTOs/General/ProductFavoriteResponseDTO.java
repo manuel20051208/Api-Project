@@ -5,6 +5,7 @@ import com.apiproject.repositories.projection.ProductFavoriteProjection;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Devolvemos el producto favorito de un cliente para mostrarlo en su lista. */
 public record ProductFavoriteResponseDTO(
         Long productId,
         String name,

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos el cupon de producto que le asignamos a un cliente. */
 public record ProductCuponToClientResponseDTO(
         Long id,
         Long clientId,

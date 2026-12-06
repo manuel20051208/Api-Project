@@ -22,9 +22,11 @@ public record ChatConversationDTO(
         long unreadCount,
         LocalDateTime updatedAt
 ) {
+    /** Mostramos el ultimo mensaje para que el listado de chats tenga contexto. */
     public record LastMessage(String body, String senderRole, LocalDateTime createdAt) {
     }
 
+    // Armamos el resumen del chat con la proyeccion que ya trae sus datos visibles.
     public static ChatConversationDTO from(ChatConversationProjection p) {
         LastMessage last = p.getLastBody() == null ? null
                 : new LastMessage(p.getLastBody(), p.getLastSenderRole(), p.getLastCreatedAt());

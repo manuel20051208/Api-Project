@@ -4,6 +4,7 @@ import com.apiproject.entities.admin.UserAdmin;
 import java.math.BigDecimal;
 import com.apiproject.enums.ColorTypes;
 
+/** Devolvemos el perfil de la tienda con sus datos publicos y modulos activos. */
 public record UserResponseDTO(
         Long id,
         String fullName,

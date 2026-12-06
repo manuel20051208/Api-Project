@@ -4,6 +4,7 @@ import com.apiproject.entities.admin.UserAdmin;
 
 import java.math.BigDecimal;
 
+/** Devolvemos la ficha publica de una tienda para que el cliente vea como contactarla. */
 public record ClientDescriptionAboutUsersDTO(
         Long id,
         String businessName,

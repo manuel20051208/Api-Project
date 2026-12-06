@@ -34,6 +34,7 @@ public class AppEventNotificationListener {
     private final ClientRepository clientRepository;
     private final UserRepository userRepository;
 
+    // Avisamos al cliente cuando le asignan un cupon, despues de guardar la asignacion.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onCouponAssigned(AppEvents.CouponAssigned event) {
@@ -49,6 +50,7 @@ public class AppEventNotificationListener {
         }
     }
 
+    // Avisamos a la otra parte de la cancelacion una vez queda confirmada.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onSaleCancelled(AppEvents.SaleCancelled event) {
@@ -74,6 +76,7 @@ public class AppEventNotificationListener {
         }
     }
 
+    // Avisamos a la tienda que recibio una resena nueva.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onReviewCreated(AppEvents.ReviewCreated event) {

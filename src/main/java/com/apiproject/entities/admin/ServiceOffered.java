@@ -11,6 +11,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
 
+/** Guardamos los servicios que ofrece una tienda o profesional, con precio y unidad de cobro. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

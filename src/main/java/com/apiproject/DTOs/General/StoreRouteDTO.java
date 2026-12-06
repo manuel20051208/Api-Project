@@ -32,6 +32,7 @@ public record StoreRouteDTO(
 
     /** GeoJSON LineString. */
     public record Geometry(String type, List<double[]> coordinates) {
+        // Convertimos las coordenadas de la ruta a la geometria que entiende el mapa.
         public static Geometry lineString(List<double[]> coordinates) {
             return new Geometry("LineString", coordinates);
         }

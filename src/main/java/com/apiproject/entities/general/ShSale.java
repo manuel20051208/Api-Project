@@ -14,6 +14,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Guardamos la venta de segunda mano por tienda, con el total y descuento cobrados. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

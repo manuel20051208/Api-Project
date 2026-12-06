@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
 
+/** Guardamos la imagen de un producto y su orden para mostrarla en el catalogo. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

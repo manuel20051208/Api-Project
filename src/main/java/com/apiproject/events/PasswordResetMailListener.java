@@ -21,6 +21,7 @@ public class PasswordResetMailListener {
 
     private final PasswordResetMailer mailer;
 
+    // Mandamos el codigo solo cuando el token ya quedo guardado.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onResetRequested(PasswordResetRequestedEvent event) {

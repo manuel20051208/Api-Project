@@ -11,6 +11,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
+/** Guardamos el cupon de productos normales con su descuento, vigencia y usos disponibles. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

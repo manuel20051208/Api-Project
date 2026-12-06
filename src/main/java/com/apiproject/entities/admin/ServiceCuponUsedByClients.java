@@ -10,6 +10,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
+/** Registramos los usos reales de un cupon de servicio para controlar el limite por cliente. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

@@ -15,6 +15,7 @@ public record ChatMessageDTO(
         LocalDateTime createdAt,
         LocalDateTime readAt
 ) {
+    // Convertimos el mensaje guardado al formato que reciben ambos lados del chat.
     public static ChatMessageDTO from(ChatMessage m, ChatConversation c) {
         Long senderId = ChatMessage.ADMIN.equals(m.getSenderRole()) ? c.getAdminId() : c.getClientId();
         return new ChatMessageDTO(m.getId(), m.getConversationId(), m.getSenderRole(), senderId, m.getBody(),

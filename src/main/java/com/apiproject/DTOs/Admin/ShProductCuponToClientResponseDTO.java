@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos el cupon de segunda mano que le asignamos a un cliente. */
 public record ShProductCuponToClientResponseDTO(
         Long id,
         Long clientId,

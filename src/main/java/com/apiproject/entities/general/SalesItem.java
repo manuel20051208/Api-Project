@@ -11,6 +11,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Guardamos cada producto vendido con su precio de ese momento para conservar el historial. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

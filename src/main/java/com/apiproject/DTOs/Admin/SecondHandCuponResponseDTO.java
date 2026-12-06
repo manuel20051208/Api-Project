@@ -7,6 +7,7 @@ import com.apiproject.repositories.projection.CuponAdminProjection;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Devolvemos el cupon de segunda mano con sus productos y su disponibilidad. */
 public record SecondHandCuponResponseDTO(
         Long id,
         String shCuponCode,
@@ -19,6 +20,7 @@ public record SecondHandCuponResponseDTO(
         LocalDateTime startDate,
         boolean appliesToAll
 ) {
+    // Armamos la respuesta del listado desde la proyeccion y los productos vinculados.
     public static SecondHandCuponResponseDTO fromProjection(CuponAdminProjection projection, List<Long> shProductIds) {
         return new SecondHandCuponResponseDTO(
                 projection.getId(),
@@ -34,6 +36,7 @@ public record SecondHandCuponResponseDTO(
         );
     }
 
+    // Comprobamos la vigencia y los usos antes de marcar disponible el cupon.
     public static boolean isUsable(LocalDateTime startDate, LocalDateTime endDate, Integer quantity) {
         return (startDate == null || !startDate.isAfter(LocalDateTime.now()))
                 && CuponResponseDTO.isUsable(endDate, quantity);

@@ -26,6 +26,10 @@ import java.util.Optional;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+/**
+ * Productos de segunda mano de cada tienda: CRUD del admin y catalogo publico. Aqui no hay cache;
+ * los listados salen paginados directo de la BD como tarjetas (proyecciones livianas).
+ */
 @Service
 @RequiredArgsConstructor
 public class SecondHandProductService {
@@ -33,20 +37,21 @@ public class SecondHandProductService {
     private final UserRepository userRepository;
     private final ApplicationEventPublisher eventPublisher;
 
-    /** Catalogo publico de productos de segunda mano activos (una fila por producto, con primera imagen). */
+    /** Catalogo publico de segunda mano: solo activos con al menos una imagen (una fila por producto, con su primera imagen). */
     @Transactional(readOnly = true)
-    /** Catalogo publico: solo activos con al menos una imagen. */
     public Page<ShProductCardResponseDTO> findActiveCatalog(String category, String search, Pageable pageable) {
         return secondHandProductRepository.findActiveCatalogCards(normalize(category), normalize(search), pageable)
                 .map(ShProductCardResponseDTO::fromProjection);
     }
 
+    // Productos de segunda mano del admin para su panel, con busqueda opcional por texto
     @Transactional(readOnly = true)
     public Page<ShProductCardResponseDTO> findAllByOwner(Long adminId, String search, Pageable pageable) {
         return secondHandProductRepository.findAdminCards(adminId, normalize(search), pageable)
                 .map(ShProductCardResponseDTO::fromProjection);
     }
 
+    // Detalle completo de un producto propio (403 si es de otro admin)
     @Transactional(readOnly = true)
     public ShProductResponseDTO findByIdOwned(Long id, Long adminId) {
         SecondHandProduct product = secondHandProductRepository.findById(id)
@@ -55,6 +60,7 @@ public class SecondHandProductService {
         return ShProductResponseDTO.fromEntity(product);
     }
 
+    // Crea el producto ya activo y avisa para indexarlo en la busqueda
     @Transactional
     public ShProductResponseDTO save(@NonNull ShProductRequestDTO request, Long adminId) {
         SecondHandProduct product = new SecondHandProduct();
@@ -73,6 +79,7 @@ public class SecondHandProductService {
         return ShProductResponseDTO.fromEntity(saved);
     }
 
+    // Edita un producto propio; lo que llegue null se deja igual (menos la descripcion)
     @Transactional
     public ShProductResponseDTO updateProduct(Long id, @NonNull ShProductRequestDTO request, Long adminId) {
         SecondHandProduct existing = secondHandProductRepository.findById(id)
@@ -140,6 +147,7 @@ public class SecondHandProductService {
         }
     }
 
+    // Texto vacio = sin filtro (null), asi la query no filtra por ese campo
     static String normalize(String value) {
         if (value == null || value.isBlank()) return null;
         return value.trim();

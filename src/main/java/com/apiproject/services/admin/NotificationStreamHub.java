@@ -28,10 +28,12 @@ public class NotificationStreamHub {
 
     private final Map<String, List<SseEmitter>> emittersByRecipient = new ConcurrentHashMap<>();
 
+    // Abre el stream de notificaciones del admin (una conexion por pestaña)
     public SseEmitter register(Long adminId) {
         return registerKey(adminKey(adminId));
     }
 
+    // Lo mismo para el cliente
     public SseEmitter registerClient(Long clientId) {
         return registerKey(clientKey(clientId));
     }
@@ -80,6 +82,7 @@ public class NotificationStreamHub {
 
     // ================= Helpers =================
 
+    // Crea la conexion SSE, la guarda en la lista del destinatario y la quita sola cuando se cierra, vence o falla
     private SseEmitter registerKey(String key) {
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         List<SseEmitter> emitters = emittersByRecipient.computeIfAbsent(key, k -> new CopyOnWriteArrayList<>());
@@ -99,6 +102,7 @@ public class NotificationStreamHub {
         return emitter;
     }
 
+    // Manda el evento a todas las pestañas abiertas de ese destinatario
     private void send(String key, Long id, String name, Object data) {
         List<SseEmitter> emitters = emittersByRecipient.getOrDefault(key, List.of());
         for (SseEmitter emitter : emitters) {

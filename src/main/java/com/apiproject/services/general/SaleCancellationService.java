@@ -66,6 +66,7 @@ public class SaleCancellationService {
 
     // ================= Ventas normales =================
 
+    // Cancela una venta normal completa o solo algunos items (segun lo que venga en el request)
     @Transactional
     public CancelSaleResponseDTO cancelSale(Long saleId, CancelSaleRequestDTO request, AuthenticatedUser user) {
         // FOR UPDATE: dos cancelaciones simultaneas de la misma venta se serializan.
@@ -115,6 +116,7 @@ public class SaleCancellationService {
 
         salesCacheInvalidator.clearSalesCachesAfterCommit();
 
+        // Avisamos de la cancelacion (notificacion y correo); los listeners corren despues del commit
         eventPublisher.publishEvent(new AppEvents.SaleCancelled(sale.getId(), false,
                 sale.getUserAdmin() == null ? null : sale.getUserAdmin().getId(),
                 sale.getUserClient() == null ? null : sale.getUserClient().getId(),
@@ -126,6 +128,7 @@ public class SaleCancellationService {
 
     // ================= Ventas segunda mano =================
 
+    // Lo mismo que cancelSale pero para ventas de segunda mano
     @Transactional
     public CancelSaleResponseDTO cancelShSale(Long saleId, CancelSaleRequestDTO request, AuthenticatedUser user) {
         ShSale sale = shSaleRepository.findByIdForUpdate(saleId)
@@ -254,6 +257,7 @@ public class SaleCancellationService {
         return gross.subtract(disc).setScale(2, RoundingMode.HALF_UP);
     }
 
+    // Respuesta comun de las dos cancelaciones: lo reembolsado ahora y lo acumulado de la venta
     private static CancelSaleResponseDTO toResponse(Long saleId, SaleStatus status, BigDecimal refundedNow,
                                                     BigDecimal refundedTotal, BigDecimal totalAmount,
                                                     List<Long> cancelledItemIds) {

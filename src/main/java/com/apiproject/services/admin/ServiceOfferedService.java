@@ -22,6 +22,10 @@ import java.util.Locale;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+/**
+ * Catalogo de servicios de cada negocio (instalaciones, mantenimientos, etc.). Desde V29 es el mismo
+ * catalogo que muestra el perfil profesional del admin, por eso cada cambio avisa para reindexar ese perfil.
+ */
 @Service
 @RequiredArgsConstructor
 public class ServiceOfferedService {
@@ -30,6 +34,7 @@ public class ServiceOfferedService {
     private final ProfessionalProfileRepository professionalProfiles;
     private final ApplicationEventPublisher events;
 
+    // Crea un servicio del admin autenticado
     @Transactional
     public ServiceResponseDTO create(ServiceRequestDTO request, Long adminId) {
         validateRequest(request);
@@ -41,6 +46,7 @@ public class ServiceOfferedService {
         return saved;
     }
 
+    // Los servicios del propio admin, para su pantalla de gestion
     @Transactional(readOnly = true)
     public Page<ServiceResponseDTO> findAllByOwner(Long adminId, Pageable pageable) {
         return serviceOfferedRepository.findAllByOwner(adminId, pageable)
@@ -54,6 +60,7 @@ public class ServiceOfferedService {
                 .map(ServiceResponseDTO::fromEntity);
     }
 
+    // Edita un servicio propio; si ya estaba dado de baja se responde como si no existiera
     @Transactional
     public ServiceResponseDTO update(Long id, ServiceRequestDTO request, Long adminId) {
         validateRequest(request);
@@ -81,6 +88,7 @@ public class ServiceOfferedService {
 
     // ================= Helpers =================
 
+    // Copia los campos del request; si no mandan unidad de precio queda "por trabajo" (JOB)
     private void applyFields(ServiceOffered service, ServiceRequestDTO request) {
         service.setNameOfService(request.nameOfService());
         service.setValueOfService(request.valueOfService().setScale(2, RoundingMode.HALF_UP));
@@ -95,6 +103,7 @@ public class ServiceOfferedService {
                 .ifPresent(profile -> events.publishEvent(new ProfessionalContentChangedEvent(profile.getId())));
     }
 
+    // Validaciones del body: campos obligatorios, largos maximos y unidad de precio valida (400 si algo falla)
     private void validateRequest(ServiceRequestDTO request) {
         if (request == null
                 || request.nameOfService() == null || request.nameOfService().isBlank()
@@ -118,6 +127,7 @@ public class ServiceOfferedService {
         }
     }
 
+    // Texto de busqueda vacio = sin filtro (null), asi la query trae todo el catalogo
     static String normalizeSearch(String search) {
         if (search == null || search.isBlank()) return null;
         return search.trim();

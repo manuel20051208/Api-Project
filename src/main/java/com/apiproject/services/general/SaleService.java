@@ -33,6 +33,10 @@ import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.*;
 
+/**
+ * Registrar una compra de productos nuevos. Por cada producto del carrito se crea una venta aparte (cada
+ * una del admin dueño), asi una sola compra puede tener productos de varias tiendas.
+ */
 @Service
 @RequiredArgsConstructor
 public class SaleService {
@@ -47,6 +51,7 @@ public class SaleService {
     private final SalesCacheInvalidator salesCacheInvalidator;
     private final ApplicationEventPublisher eventPublisher;
 
+    // Todo va en una sola transaccion: si algo falla (stock, cupon, tarjeta) no queda nada a medias
     @Transactional
     public PurchaseResponseDTO purchase(PurchaseRequestDTO requestDTO, Long authenticatedClientId) {
         // Validamos el cuerpo del request de la venta
@@ -205,6 +210,7 @@ public class SaleService {
         return draft.product().getUserAdmin();
     }
 
+    // Aplica el porcentaje del cupon redondeando a 2 decimales; sin cupon solo redondea
     private BigDecimal applyDiscount(BigDecimal subtotal, CuponService.CouponResolution coupon) {
         if (coupon == null) {
             return subtotal.setScale(2, RoundingMode.HALF_UP);
@@ -231,6 +237,7 @@ public class SaleService {
         }
     }
 
+    // Suma las cantidades si el mismo producto viene varias veces y valida id y cantidad de cada item
     private Map<Long, Integer> groupRequestedQuantities(List<PurchaseItemRequestDTO> items) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
 
@@ -247,6 +254,7 @@ public class SaleService {
         return quantities;
     }
 
+    // El producto debe estar activo, tener dueño y alcanzar el stock (409 si no)
     private void validateProductForPurchase(Product product, Integer quantity) {
         if (!product.isActive()) {
             throw new ResponseStatusException(CONFLICT, "Product is not active: " + product.getId());
@@ -294,6 +302,7 @@ public class SaleService {
         return product.getPrice();
     }
 
+    // Borrador de cada venta mientras armamos la compra (antes de guardarla)
     private record SaleDraft(
             Product product,
             Integer quantity,

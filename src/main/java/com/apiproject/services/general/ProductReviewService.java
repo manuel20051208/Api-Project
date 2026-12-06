@@ -30,6 +30,10 @@ import java.time.LocalDateTime;
 
 import static org.springframework.http.HttpStatus.*;
 
+/**
+ * Reseñas de productos: el cliente las crea, edita o borra y cualquiera las lee. Las lecturas van
+ * cacheadas porque se piden en cada ficha de producto; cada escritura limpia los listados y el promedio.
+ */
 @Service
 @RequiredArgsConstructor
 public class ProductReviewService {
@@ -214,6 +218,7 @@ public class ProductReviewService {
         return trimmed;
     }
 
+    // Pagina por defecto si mandan valores raros, con tope de tamaño para no traer de mas
     private Pageable buildPageable(int page, int size) {
         int safePage = Math.max(page, DEFAULT_PAGE);
         int safeSize = size <= 0 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);

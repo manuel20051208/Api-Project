@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.List;
 
+// Top 3 de clientes y productos del admin para el dashboard
 @Service
 @RequiredArgsConstructor
 public class RankingsService {

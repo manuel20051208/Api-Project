@@ -41,6 +41,11 @@ import java.util.regex.Pattern;
 
 import static org.springframework.http.HttpStatus.*;
 
+/**
+ * Cuenta del admin (el dueño del negocio): registro, login, perfil, foto, ubicacion de la tienda y
+ * modulos activos. El perfil va cacheado y cada cambio lo reescribe en la cache (@CachePut) y limpia
+ * la ficha publica de la tienda.
+ */
 @Service
 @AllArgsConstructor
 public class UserService {
@@ -53,6 +58,7 @@ public class UserService {
     private final CacheManager cacheManager;
     private final ApplicationEventPublisher events;
 
+    // Cambia la foto de perfil: borra la anterior de Cloudinary y sube la nueva a la carpeta "perfiles"
     @CachePut(value = CacheConstants.USER_RESPONSE, key = "#userId")
     @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#userId")
     public UserResponseDTO subirFotoPerfil(Long userId, MultipartFile file) throws IOException {
@@ -255,6 +261,7 @@ public class UserService {
         return trimmed;
     }
 
+    // Perfil del admin (cacheado; sync para que varias peticiones a la vez no vayan todas a la BD)
     @Cacheable(value = CacheConstants.USER_RESPONSE, key = "#id", sync = true)
     public UserResponseDTO getUserAdmin (Long id){
         return userRepository.findProfileById(id)
@@ -272,6 +279,7 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
     }
 
+    // Login con correo y contraseña: si todo sale bien devuelve el JWT y el refresh token
     public LoginAdminResponseDTO login(String email, String password) {
         validateCredentials(email, password);
 
@@ -285,6 +293,7 @@ public class UserService {
         EmailVerificationService.requireVerified(userAdmin.isEmailVerified());
 
         String token = jwtService.generateAdminToken(userAdmin.getId(), userAdmin.getEmail(), "ADMIN");
+        // Dejamos el perfil ya en cache porque lo primero que hace el front al entrar es pedirlo
         cacheUserResponse(userAdmin);
 
         return LoginAdminResponseDTO.fromAdmin(userAdmin, token,
@@ -328,6 +337,7 @@ public class UserService {
         return passwordEncoder.matches(rawPassword, storedPassword);
     }
 
+    // Lo que el admin ve de su propio perfil
     private UserResponseDTO toUserResponse(UserAdmin userAdmin) {
         return new UserResponseDTO(
                 userAdmin.getId(),
@@ -351,6 +361,7 @@ public class UserService {
         }
     }
 
+    // Lo que ve un cliente de la tienda: solo datos publicos
     private ClientDescriptionAboutUsersDTO toStoreResponse(UserAdmin userAdmin) {
         return new ClientDescriptionAboutUsersDTO(
                 userAdmin.getId(),
@@ -361,6 +372,7 @@ public class UserService {
                 userAdmin.getStoreAddress());
     }
 
+    // Correo y contraseña obligatorios antes de ir a la BD
     private void validateCredentials(String email, String password) {
         if (email == null || email.isBlank() || password == null || password.isBlank()) {
             throw new ResponseStatusException(BAD_REQUEST, "Email y password son obligatorios");

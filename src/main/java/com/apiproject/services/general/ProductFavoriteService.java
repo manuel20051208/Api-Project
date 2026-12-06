@@ -26,6 +26,7 @@ public class ProductFavoriteService {
     private final ProductFavoriteRepository productFavoriteRepository;
     private final ProductRepository productRepository;
 
+    // Favoritos del cliente paginados, con los datos del producto para pintar la tarjeta
     @Transactional(readOnly = true)
     public Page<ProductFavoriteResponseDTO> findMine(Long clientId, int page, int size) {
         if (page < 0 || size < 1 || size > MAX_SIZE) {
@@ -35,6 +36,7 @@ public class ProductFavoriteService {
                 .map(ProductFavoriteResponseDTO::fromProjection);
     }
 
+    // Solo los ids, para que el front marque el corazon en los listados sin traer todo el producto
     @Transactional(readOnly = true)
     public List<Long> findMyProductIds(Long clientId) {
         return productFavoriteRepository.findProductIdsByClientId(clientId);
@@ -49,6 +51,7 @@ public class ProductFavoriteService {
         if (!activeProduct) {
             throw new ResourceNotFoundException("Product not found: " + productId);
         }
+        // insertIfAbsent no truena si ya existia (ON CONFLICT): 1 fila = nuevo, 0 = ya estaba
         return productFavoriteRepository.insertIfAbsent(clientId, productId) > 0;
     }
 

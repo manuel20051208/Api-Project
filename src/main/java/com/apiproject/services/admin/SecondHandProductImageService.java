@@ -24,6 +24,10 @@ import java.util.Map;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+/**
+ * Lo mismo que ProductImageService pero para los productos de segunda mano: las imagenes van a la
+ * carpeta "secondhand" de Cloudinary y en la BD queda el public_id, la url y el orden.
+ */
 @Service
 @RequiredArgsConstructor
 public class SecondHandProductImageService {
@@ -36,6 +40,7 @@ public class SecondHandProductImageService {
     @Value("${app.images.max-per-product:8}")
     private int maxImagesPerProduct = 8;
 
+    // Sube una imagen nueva y la deja de ultima en el orden
     public ShProductImageDTO uploadImage(Long shProductId, MultipartFile file, Long adminId) throws IOException {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Cannot upload an empty file.");
@@ -51,6 +56,7 @@ public class SecondHandProductImageService {
                 ObjectUtils.asMap("folder", "secondhand")
         );
 
+        // El public_id sirve para borrarla luego de Cloudinary; la url es la que muestra el front
         String publicId = (String) uploadResult.get("public_id");
         String secureUrl = (String) uploadResult.get("secure_url");
 
@@ -74,6 +80,7 @@ public class SecondHandProductImageService {
         List<SecondHandProductImage> images = secondHandProductImagesRepository.findByProductIdOrderByDisplayOrder(productId);
         ImageOrderRules.checkSameImages(images.stream().map(SecondHandProductImage::getId).toList(), request.imageIds());
 
+        // Asignamos la posicion 1, 2, 3... siguiendo el orden de ids que mando el front
         Map<Long, SecondHandProductImage> byId = new HashMap<>();
         images.forEach(image -> byId.put(image.getId(), image));
         List<SecondHandProductImage> ordered = new ArrayList<>();
@@ -87,12 +94,14 @@ public class SecondHandProductImageService {
         return ordered.stream().map(ShProductImageDTO::fromEntity).toList();
     }
 
+    // Imagenes del producto ya en el orden en que se muestran
     public List<ShProductImageDTO> getImagesByProductId(Long shProductId) {
         return secondHandProductImagesRepository.findByProductIdOrderByDisplayOrder(shProductId)
                 .stream().map(ShProductImageDTO::fromEntity)
                 .toList();
     }
 
+    // Solo el dueño puede borrarla; se quita primero de Cloudinary y despues de la BD
     @Transactional
     public void deleteImage(Long imageId, Long adminId) throws IOException {
         SecondHandProductImage image = secondHandProductImagesRepository.findDeleteInfoById(imageId)

@@ -36,6 +36,10 @@ import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.*;
 
+/**
+ * Compras de productos de segunda mano y su historial. Sigue las mismas reglas que la compra normal
+ * (SaleService): tarjeta activa, bloqueo del stock, cupon opcional y una venta por producto.
+ */
 @Service
 @RequiredArgsConstructor
 public class ShSaleService {
@@ -49,6 +53,7 @@ public class ShSaleService {
     private final ApplicationEventPublisher eventPublisher;
     private final SalesCacheInvalidator salesCacheInvalidator;
 
+    // Registra la compra del cliente autenticado; si algo falla en el camino no se guarda nada (una sola transaccion)
     @Transactional
     public ShPurchaseResponseDTO purchase(ShPurchaseRequestDTO requestDTO, Long authenticatedClientId) {
         validatePurchaseRequest(requestDTO, authenticatedClientId);
@@ -61,6 +66,7 @@ public class ShSaleService {
             throw new ResponseStatusException(PAYMENT_REQUIRED, "El cliente no tiene una tarjeta activa");
         }
 
+        // Juntamos cantidades si el mismo producto viene repetido y ordenamos los ids para bloquear siempre en el mismo orden
         Map<Long, Integer> requestedQuantities = groupRequestedQuantities(requestDTO.items());
         List<Long> productIds = requestedQuantities.keySet().stream().sorted().toList();
 
@@ -124,6 +130,7 @@ public class ShSaleService {
             sales.add(sale);
         }
 
+        // Guardamos las ventas de una y despues sus items, ya con los ids generados
         List<ShSale> savedSales = shSaleRepository.saveAll(sales);
 
         List<ShSalesItem> saleItems = new ArrayList<>(saleDrafts.size());
@@ -145,6 +152,7 @@ public class ShSaleService {
             secondHandCuponService.registerUsage(usage);
         }
 
+        // Armamos el detalle de lo que se compro para la respuesta
         List<ShPurchaseItemResponseDTO> responseItems = saleItems.stream()
                 .map(item -> new ShPurchaseItemResponseDTO(
                         item.getShProduct().getId(),
@@ -170,6 +178,7 @@ public class ShSaleService {
 
         eventPublisher.publishEvent(new PurchaseCompletedEvent(
                 client.getId(), client.getFullName(), true, now, soldLines));
+        // Total final = suma de cada venta ya con su descuento; la diferencia con el original es lo que se ahorro
         BigDecimal totalAmount = sales.stream()
                 .map(ShSale::getTotalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -203,6 +212,7 @@ public class ShSaleService {
 
     // ================= Helpers =================
 
+    // Validaciones del body antes de tocar la BD (400/403)
     private void validatePurchaseRequest(ShPurchaseRequestDTO requestDTO, Long authenticatedClientId) {
         if (requestDTO == null) {
             throw new ResponseStatusException(BAD_REQUEST, "El cuerpo de la solicitud es obligatorio");
@@ -219,6 +229,7 @@ public class ShSaleService {
         }
     }
 
+    // Suma las cantidades por producto y valida que cada item traiga id y cantidad positiva
     private Map<Long, Integer> groupRequestedQuantities(List<ShPurchaseItemRequestDTO> items) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
         for (ShPurchaseItemRequestDTO item : items) {
@@ -233,6 +244,7 @@ public class ShSaleService {
         return quantities;
     }
 
+    // El producto debe estar activo, tener dueño y alcanzar el stock (409 si no)
     private void validateProductForPurchase(SecondHandProduct product, Integer quantity) {
         if (!product.isActive()) {
             throw new ResponseStatusException(CONFLICT, "Product is not active: " + product.getId());
@@ -260,6 +272,7 @@ public class ShSaleService {
         return item;
     }
 
+    // Aplica el porcentaje del cupon redondeando a 2 decimales; sin cupon solo redondea
     private BigDecimal applyDiscount(BigDecimal subtotal, SecondHandCuponService.CouponResolution coupon) {
         if (coupon == null) {
             return subtotal.setScale(2, RoundingMode.HALF_UP);
@@ -273,6 +286,7 @@ public class ShSaleService {
         return product.getPrice();
     }
 
+    // Borrador de cada venta mientras armamos la compra (antes de guardarla)
     private record ShSaleDraft(
             SecondHandProduct product,
             Integer quantity,

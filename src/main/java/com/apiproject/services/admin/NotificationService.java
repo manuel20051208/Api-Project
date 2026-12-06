@@ -27,6 +27,10 @@ import java.util.Map;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+/**
+ * Notificaciones del admin (venta nueva, stock bajo, cliente nuevo, cupon por vencer...). Se guardan en la
+ * tabla de notificaciones para el historial y ademas se mandan en vivo por SSE al panel del admin.
+ */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
@@ -61,6 +65,7 @@ public class NotificationService {
      */
     @Transactional
     public List<Notification> createFromPurchase(PurchaseCompletedEvent event) {
+        // Una compra puede tener productos de varias tiendas: agrupamos las lineas por admin
         Map<Long, List<PurchaseCompletedEvent.Line>> linesByAdmin = new LinkedHashMap<>();
         event.lines().forEach(line -> linesByAdmin.computeIfAbsent(line.adminId(), id -> new ArrayList<>()).add(line));
 
@@ -75,12 +80,14 @@ public class NotificationService {
             created.add(build(adminId, VENTA_NUEVA, "Nueva venta%s: %s compro %d unidad(es) por $%s"
                     .formatted(kind, event.clientName(), units, total.toPlainString()), now));
 
+            // Si nunca le habia comprado a esta tienda antes de esta compra, es cliente nuevo
             if (!notificationRepository.clientBoughtBefore(event.clientId(), adminId, event.purchasedAt())) {
                 created.add(build(adminId, CLIENTE_NUEVO,
                         "Cliente nuevo: %s hizo su primera compra en tu tienda".formatted(event.clientName()), now));
             }
 
             for (PurchaseCompletedEvent.Line line : lines) {
+                // Solo avisamos cuando el stock pasa de arriba del umbral a abajo, no en cada venta que siga bajando
                 int before = line.stockAfter() + line.quantity();
                 if (before > LOW_STOCK_THRESHOLD && line.stockAfter() <= LOW_STOCK_THRESHOLD) {
                     created.add(build(adminId, STOCK_BAJO, "Stock bajo%s: quedan %d de %s"
@@ -123,6 +130,7 @@ public class NotificationService {
 
     // ================= Lectura / marcar (ADMIN) =================
 
+    // Con sinceId trae las nuevas (para ponerse al dia al reconectar); sin el, las ultimas paginando hacia atras con beforeId
     @Transactional(readOnly = true)
     public List<NotificationResponseDTO> list(Long adminId, Long sinceId, Long beforeId, int limit) {
         if (limit < 1 || limit > MAX_LIMIT) {
@@ -134,6 +142,7 @@ public class NotificationService {
         return rows.stream().map(NotificationResponseDTO::fromEntity).toList();
     }
 
+    // Cuantas tiene sin leer, para el numerito de la campana
     @Transactional(readOnly = true)
     public long unreadCount(Long adminId) {
         return notificationRepository.countByAdminIdAndReadAtIsNull(adminId);
@@ -142,12 +151,14 @@ public class NotificationService {
     /** Idempotente; 404 si la notificacion no existe o es de otro admin. */
     @Transactional
     public void markRead(Long id, Long adminId) {
+        // Si no actualizo nada puede ser porque ya estaba leida (ok) o porque no existe / es de otro admin (404)
         if (notificationRepository.markRead(id, adminId, LocalDateTime.now()) == 0
                 && !notificationRepository.existsByIdAndAdminId(id, adminId)) {
             throw new ResourceNotFoundException("Notification not found: " + id);
         }
     }
 
+    // Marca todas como leidas y devuelve cuantas cambio
     @Transactional
     public int markAllRead(Long adminId) {
         return notificationRepository.markAllRead(adminId, LocalDateTime.now());
@@ -155,6 +166,7 @@ public class NotificationService {
 
     // ================= Helpers =================
 
+    // Arma la notificacion; el mensaje se corta a 500 caracteres porque es el tope de la columna
     private static Notification build(Long adminId, String type, String message, LocalDateTime now) {
         Notification n = new Notification();
         n.setAdminId(adminId);
@@ -164,6 +176,7 @@ public class NotificationService {
         return n;
     }
 
+    // Solo las mandamos por SSE cuando la transaccion hizo commit; si hay rollback el admin no ve un aviso falso
     private void pushAfterCommit(List<Notification> saved) {
         Runnable push = () -> saved.forEach(n -> notificationStreamHub.push(NotificationResponseDTO.fromEntity(n)));
         if (TransactionSynchronizationManager.isSynchronizationActive()) {

@@ -12,6 +12,10 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Resumen de clientes del admin (cuanto ha comprado cada uno, su ultima compra, etc.). Todo sale
+ * de la vista clients_summary, asi no armamos esos totales a mano en cada consulta.
+ */
 @Service
 @RequiredArgsConstructor
 public class ClientsSummaryViewService {
@@ -19,22 +23,26 @@ public class ClientsSummaryViewService {
 
     public final ClientsSummaryViewRepository clientsSummaryViewRepository;
 
+    // Busqueda por nombre del cliente (paginada); no se cachea porque el texto cambia en cada busqueda
     @Transactional(readOnly = true)
     public Page<ClientSummaryProjection> showClientsSummaryByName(Long userId, String clientName, int page, int size) {
         return clientsSummaryViewRepository.findByAdminAndName(userId, clientName, pageable(page, size));
     }
 
+    // Igual que la de nombre pero buscando por correo
     @Transactional(readOnly = true)
     public Page<ClientSummaryProjection> showClientsSummaryByEmail(Long userId, String clientEmail, int page, int size) {
         return clientsSummaryViewRepository.findByAdminAndEmail(userId, clientEmail, pageable(page, size));
     }
 
+    // Listado completo para la pantalla de ventas; la key del cache lleva page y size
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.SALES, key = "'sales-' + #userId + '-' + #page + '-' + #size")
     public Page<ClientSummaryProjection> showAllForSales(Long userId, int page, int size) {
         return clientsSummaryViewRepository.findAllByAdmin(userId, pageable(page, size));
     }
 
+    // Los 5 clientes que compraron mas reciente, para la tarjeta del dashboard
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.SALES, key = "'dashboard-' + #userId")
     public Page<ClientSummaryProjection> showAllForDashBoard(Long userId) {
@@ -52,6 +60,7 @@ public class ClientsSummaryViewService {
         return PageRequest.of(safePage, safeSize, latestClientsSort());
     }
 
+    // Primero el que compro mas reciente; nombre e id desempatan para que el orden no salte entre paginas
     private Sort latestClientsSort() {
         return Sort.by(Sort.Direction.DESC, "latest_sale")
                 .and(Sort.by(Sort.Direction.ASC, "full_name"))

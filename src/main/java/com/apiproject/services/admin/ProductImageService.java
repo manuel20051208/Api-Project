@@ -24,6 +24,10 @@ import java.util.Map;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 
+/**
+ * Imagenes de los productos nuevos: se suben a Cloudinary y en la BD guardamos el public_id, la url
+ * y el orden en que se muestran. Cada cambio limpia las caches del producto para que se vea al instante.
+ */
 @Service
 @RequiredArgsConstructor
 public class ProductImageService {
@@ -36,6 +40,7 @@ public class ProductImageService {
     @Value("${app.images.max-per-product:8}")
     private int maxImagesPerProduct = 8;
 
+    // Sube una imagen nueva y la pone de ultima en el orden
     public ProductImageDTO uploadImage(Long productId, MultipartFile file, Long adminId) throws IOException {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Cannot upload an empty file.");
@@ -46,11 +51,13 @@ public class ProductImageService {
         ImageOrderRules.checkCapacity(productImageRepository.countByProductId(productId), maxImagesPerProduct);
         Long order = productImageRepository.findMaxDisplayOrder(productId) + 1;
 
+        // Ya validado todo, ahora si la subimos a la carpeta "products" de Cloudinary
         Map uploadResult = cloudinary.uploader().upload(
                 file.getBytes(),
                 ObjectUtils.asMap("folder", "products")
         );
 
+        // El public_id lo guardamos para poder borrarla despues de Cloudinary; la url es la que ve el front
         String publicId = (String) uploadResult.get("public_id");
         String secureUrl = (String) uploadResult.get("secure_url");
 
@@ -76,6 +83,7 @@ public class ProductImageService {
         List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrder(productId);
         ImageOrderRules.checkSameImages(images.stream().map(ProductImage::getId).toList(), request.imageIds());
 
+        // Recorremos los ids en el orden que mando el front y les asignamos la posicion 1, 2, 3...
         Map<Long, ProductImage> byId = new HashMap<>();
         images.forEach(image -> byId.put(image.getId(), image));
         List<ProductImage> ordered = new ArrayList<>();
@@ -90,12 +98,14 @@ public class ProductImageService {
         return ordered.stream().map(ProductImageDTO::fromEntity).toList();
     }
 
+    // Imagenes de un producto ya ordenadas como se muestran
     public List<ProductImageDTO> getImagesByProductId(Long productId) {
         return productImageRepository.findByProductIdOrderByDisplayOrder(productId)
                 .stream().map(ProductImageDTO::fromEntity)
                 .toList();
     }
 
+    // Borra la imagen: solo el dueño del producto puede, y se quita de Cloudinary y de la BD
     @Transactional
     public void deleteImage(Long imageId, Long adminId) throws IOException {
         ProductImage image = productImageRepository.findDeleteInfoById(imageId)
@@ -105,6 +115,7 @@ public class ProductImageService {
             throw new ResponseStatusException(FORBIDDEN, "No puedes eliminar esta imagen...");
         }
 
+        // Primero la quitamos de Cloudinary y luego la fila, para no dejar archivos sueltos pagando espacio
         cloudinary.uploader().destroy(image.getFilePath(), ObjectUtils.emptyMap());
 
         productImageRepository.deleteByImageId(imageId);

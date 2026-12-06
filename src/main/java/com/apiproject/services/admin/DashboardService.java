@@ -28,6 +28,10 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Todo lo que pinta el dashboard del admin: totales, datos por mes, ultimos clientes, rankings
+ * y la descarga de reportes en Excel/PDF.
+ */
 @Service
 @RequiredArgsConstructor
 public class DashboardService {
@@ -45,15 +49,19 @@ public class DashboardService {
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.DASHBOARD, key = "#userId + '-' + #from + '-' + #to")
     public DashboardDTO getDashboard(Long userId, LocalDate from, LocalDate to) {
+        // Normalizamos el rango (sin fechas = desde el 1 de enero hasta hoy) y validamos que el admin exista
         MetricsDateRange range = MetricsDateRange.forDashboard(from, to);
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User not found");
         }
 
+        // Una sola query trae una fila por mes; los totales generales vienen repetidos en cada fila
+        // (window functions), por eso los sacamos de la primera
         List<DashboardProjection> rows = dashboardRepository.findByUserIdBetween(
                 userId, range.fromInclusive(), range.toExclusive());
         Page<ClientSummaryProjection> showLatestSales = clientsSummaryViewService.showAllForDashBoard(userId);
 
+        // Sin ventas en el rango devolvemos el dashboard vacio pero con las fechas, para que el front no falle
         if (rows.isEmpty()) return new DashboardDTO(range.from(), range.to());
 
         BigDecimal totalSales = rows.getFirst().getTotalSales();
@@ -89,10 +97,12 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> downloadReport(Long userId, FileTypes type,
                                                  LocalDate from, LocalDate to) throws IOException {
+        // La factory nos da el generador segun el tipo (EXCEL o PDF), asi aqui no hay ifs por formato
         ReportService reportService = reportServiceFactory.getService(type);
         List<ReportDashboardProjection> data = getReportData(userId, from, to);
         byte[] file = reportService.export(data);
 
+        // Headers para que el navegador lo descargue como archivo con su nombre y tipo
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.parseMediaType(reportService.getContentType()));
         headers.setContentDispositionFormData("attachment", reportService.getFileName());
@@ -103,6 +113,7 @@ public class DashboardService {
                 .body(file);
     }
 
+    // Rankings del dashboard: siempre el historico completo (sin rango de fechas)
     @Transactional(readOnly = true)
     public List<TheThreeBestClients> getBestClients(Long userId) {
         return rankingsService.getBestClients(userId, null, null);

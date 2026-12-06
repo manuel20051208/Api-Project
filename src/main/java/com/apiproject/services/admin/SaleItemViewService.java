@@ -16,6 +16,10 @@ import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+/**
+ * Busqueda de ventas del admin (normales y de segunda mano juntas) sobre la vista de items vendidos.
+ * Todo va cacheado en saleSummary y se limpia cuando hay una compra o cancelacion.
+ */
 @Service
 @RequiredArgsConstructor
 public class SaleItemViewService {
@@ -52,12 +56,14 @@ public class SaleItemViewService {
         }
     }
 
+    // Ventas filtradas por nombre del cliente
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.SALE_SUMMARY, key = "'client-' + #userId + '-' + #clientName")
     public List<SaleItemViewProjection> showClientByName(Long userId,String clientName){
         return saleItemViewRepository.findAllByClientName(userId, clientName);
     }
 
+    // Ventas filtradas por nombre del producto
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.SALE_SUMMARY, key = "'product-' + #userId + '-' + #productName")
     public List<SaleItemViewProjection> showProductByName(Long userId,String productName){

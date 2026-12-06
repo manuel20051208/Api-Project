@@ -10,6 +10,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Preferencias para apagar los correos de eventos (compras, cupones, cancelaciones, contrataciones).
+ * Los correos de seguridad (verificar correo, restablecer contrasena) no se pueden apagar.
+ * Sirve para CLIENT y ADMIN, cada uno con sus propias opciones.
+ */
 @Tag(name = "Preferencias de correo", description = "V31: apagar correos de eventos (no los de seguridad)")
 @RestController
 @RequiredArgsConstructor

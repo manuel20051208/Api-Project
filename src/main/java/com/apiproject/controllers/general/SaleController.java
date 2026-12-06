@@ -19,6 +19,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+/**
+ * Compra y cancelacion de ventas normales. Comprar es del CLIENT (valida tarjeta y stock);
+ * cancelar lo puede hacer el ADMIN dueno o el CLIENT dueno dentro de las 24 h.
+ */
 @Tag(name = "Sale", description = "Registro de compras de productos normales")
 @RestController
 @RequiredArgsConstructor

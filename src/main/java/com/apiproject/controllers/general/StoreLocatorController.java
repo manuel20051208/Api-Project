@@ -19,6 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * Tiendas cercanas y rutas por calles con OSRM. Todo publico: el cliente manda sus coordenadas.
+ * Primero las tiendas por distancia en linea recta; luego la ruta real (distancia, tiempo y
+ * geometria) y comparaciones o recorridos por varias tiendas.
+ */
 @Tag(name = "Store locator", description = "Vendedores (tiendas) cercanos a una ubicacion y rutas por calles (OSRM)")
 @RestController
 @RequiredArgsConstructor

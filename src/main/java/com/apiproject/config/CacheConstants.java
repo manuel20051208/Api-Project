@@ -1,5 +1,10 @@
 package com.apiproject.config;
 
+/**
+ * Nombres de las caches de Spring. Centralizados aca para equivocarnos menos:
+ * los @Cacheable/@CacheEvict de los services usan estas constantes y todos apuntan a la misma cache.
+ * El tamano y el TTL los pone Caffeine en application.properties, no cada cache.
+ */
 public final class CacheConstants {
     private CacheConstants() {
     }

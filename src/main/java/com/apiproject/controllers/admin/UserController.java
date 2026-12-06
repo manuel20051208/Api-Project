@@ -22,6 +22,10 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 
+/**
+ * Todo lo del admin: login, registro, perfil, foto, ubicacion, modulos del negocio y contrasena.
+ * Login y registro son publicos; el resto exige ADMIN y saca el id del token.
+ */
 @Tag(name = "User", description = "Endpoints for managing users")
 @RestController
 @RequiredArgsConstructor
@@ -29,12 +33,14 @@ import java.io.IOException;
 public class UserController {
     private final UserService userService;
 
+    // Publico: devuelve token + refreshToken si las credenciales estan bien.
     @Operation(summary = "Basic login for admin users")
     @PostMapping("/login")
     public LoginAdminResponseDTO login(@RequestBody LoginAdminRequestDTO loginRequestDTO) {
         return userService.login(loginRequestDTO.email(), loginRequestDTO.password());
     }
 
+    // Publico: crea la tienda y manda el correo de verificacion (no inicia sesion todavia).
     @Operation(summary = "Basic register for admin users")
     @PostMapping("/register")
     public LoginAdminResponseDTO register(@RequestBody RegisterAdminRequestDTO registerAdminRequestDTO) {

@@ -19,6 +19,10 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * Imagenes de los productos de segunda mano, igual que las de producto normal pero en su tabla.
+ * Subir/borrar/reordenar es ADMIN y valida dueno; el listado es publico para el catalogo SH.
+ */
 @Tag(name = "Second Hand Product Image", description = "Upload/list/delete de imagenes de productos de segunda mano")
 @RestController
 @RequiredArgsConstructor

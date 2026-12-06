@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/**
+ * "Lo que busco, cerca de mi": cruza la busqueda de productos con las tiendas dentro del radio.
+ * Publico (el cliente manda sus coordenadas) y devuelve cada tienda con los productos que pegan.
+ */
 @Tag(name = "Product search", description = "Busqueda de productos en tiendas cercanas")
 @RestController
 @RequiredArgsConstructor

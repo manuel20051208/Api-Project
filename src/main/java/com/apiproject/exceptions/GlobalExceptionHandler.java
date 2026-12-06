@@ -23,6 +23,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import java.io.IOException;
 import java.time.LocalDateTime;
 
+/**
+ * Atrapa las excepciones de toda la API y las convierte en un ApiError con su codigo HTTP.
+ * Es lo que hace que un 404, un 400 de validacion o un 500 inesperado salgan siempre en el
+ * mismo JSON, en vez de la pagina de error de Spring.
+ */
 @RestControllerAdvice
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 public class GlobalExceptionHandler {

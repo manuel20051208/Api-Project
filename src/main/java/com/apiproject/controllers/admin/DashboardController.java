@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
 import java.time.LocalDate;
 
+/**
+ * Dashboard del admin: totales, ventas por mes y ultimas ventas, todo filtrado por el admin
+ * del token. Tambien genera el mismo informe en Excel o PDF para descargar.
+ * Solo ADMIN: la ruta /dashboard-controller no lleva /api.
+ */
 @Tag(name = "Admin Dashboard", description = "Dashboard analytics and metrics")
 @RestController
 @RequiredArgsConstructor
@@ -37,6 +42,7 @@ public class DashboardController {
         return dashboardService.getDashboard(authenticatedUser.id(), from, to);
     }
 
+    // El mismo informe del dashboard, pero armado como archivo Excel para que el admin lo descargue.
     @Operation(summary = "download the dashboard report in excel format")
     @GetMapping("/excel")
     public ResponseEntity<byte[]> downloadExcelReport(
@@ -46,6 +52,7 @@ public class DashboardController {
         return dashboardService.downloadReport(authenticatedUser.id(), FileTypes.EXCEL, from, to);
     }
 
+    // Igual que el Excel, pero en PDF (misma fabrica de reportes, otro formato).
     @Operation(summary = "download the dashboard report in pdf format")
     @GetMapping("/pdf")
     public ResponseEntity<byte[]> downloadPdfReport(

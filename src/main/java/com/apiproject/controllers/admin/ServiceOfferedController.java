@@ -15,6 +15,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Catalogo de servicios que ofrece la tienda (los que se contratan en /api/hires).
+ * El admin crea/edita/borra los suyos y cualquiera puede ver el catalogo de una tienda.
+ */
 @Tag(name = "Services Offered", description = "CRUD de servicios ofrecidos por la tienda")
 @RestController
 @RequiredArgsConstructor
@@ -31,6 +35,7 @@ public class ServiceOfferedController {
         return serviceOfferedService.create(request, authenticatedUser.id());
     }
 
+    // Sin page/size devuelve el array completo (lo que espera el front hoy); con ellos, un Page.
     @Operation(summary = "Listar los servicios del admin autenticado")
     @GetMapping("/my")
     public Object findAllByOwner(@AuthenticationPrincipal AuthenticatedUser authenticatedUser,
@@ -40,6 +45,7 @@ public class ServiceOfferedController {
         return Paging.body(serviceOfferedService.findAllByOwner(authenticatedUser.id(), pageable), pageable);
     }
 
+    // Publico: es la vitrina de servicios de la tienda, con busqueda y paginacion opcionales.
     @Operation(summary = "Catalogo publico de servicios de una tienda por id del admin")
     @GetMapping("/catalog/{ownerId}")
     public Object findCatalog(

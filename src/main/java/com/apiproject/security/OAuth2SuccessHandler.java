@@ -22,6 +22,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.io.IOException;
 
+/**
+ * Se ejecuta cuando Google devuelve el login OK: busca o crea la cuenta (admin o cliente),
+ * le actualiza nombre y foto, y redirige al front con un codigo de un solo uso.
+ * El token nunca viaja en la URL; el front lo canjea en /api/auth/oauth2/exchange.
+ */
 @Component
 @RequiredArgsConstructor
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {

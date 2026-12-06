@@ -32,6 +32,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
 
+/**
+ * Corazon de la seguridad: arma la cadena de filtros, decide que rutas son publicas y que rol
+ * necesita cada una, configura CORS y el login con Google. Es el archivo que hay que tocar cuando
+ * se agrega un endpoint nuevo y queremos saber quien puede llamarlo.
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -264,11 +269,13 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /** BCrypt para las contrasenas: el hash es lento a proposito, asi no se pueden probar millones por segundo. */
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    /** CORS solo para el origen del front (cors.allowed-origin): el navegador bloquea el resto. */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();

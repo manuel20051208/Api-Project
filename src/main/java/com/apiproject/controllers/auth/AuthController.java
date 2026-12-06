@@ -25,6 +25,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Todo lo de sesion y contrasena que no es login normal: refresh token, logout, olvide mi
+ * contrasena, verificacion de correo y canje del codigo de Google. Casi todo es publico porque
+ * justamente se usa cuando todavia no hay (o ya no hay) un access token valido.
+ */
 @Tag(name = "Auth", description = "Renovar sesion (refresh token), cerrar sesion y restablecer contrasena")
 @RestController
 @RequiredArgsConstructor

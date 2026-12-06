@@ -18,6 +18,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Catalogo y CRUD de productos de segunda mano. El catalogo activo es publico; lo de "mis
+ * productos", crear, editar y dar de baja es del ADMIN dueno.
+ */
 @Tag(name = "Second Hand Product", description = "CRUD y catalogo de productos de segunda mano")
 @RestController
 @RequiredArgsConstructor

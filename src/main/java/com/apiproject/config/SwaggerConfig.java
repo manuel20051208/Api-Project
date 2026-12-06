@@ -8,6 +8,10 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/**
+ * Configuracion de Swagger/OpenAPI: titulo, version y el boton de "Authorize" con Bearer JWT.
+ * Gracias a esto se puede probar cualquier endpoint protegido desde /swagger-ui.html sin pegar el header a mano.
+ */
 @Configuration
 public class SwaggerConfig {
 

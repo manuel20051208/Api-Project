@@ -7,6 +7,7 @@ import com.apiproject.enums.ColorTypes;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Devolvemos los datos del cliente sin exponer su contrasena. */
 public record ClientResponseDTO(
         Long id,
         String fullName,

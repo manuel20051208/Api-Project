@@ -22,6 +22,7 @@ public class ChatEventListener {
 
     private final NotificationStreamHub hub;
 
+    // Enviamos el mensaje a ambas partes para actualizar tambien sus otras pestanas.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onMessage(AppEvents.ChatMessageSent event) {
         try {
@@ -33,6 +34,7 @@ public class ChatEventListener {
         }
     }
 
+    // Avisamos a la otra parte que la conversacion ya fue leida.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onRead(AppEvents.ChatRead event) {
         try {
@@ -44,6 +46,7 @@ public class ChatEventListener {
         }
     }
 
+    // Enviamos el aviso de escritura sin guardarlo en la base de datos.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onTyping(AppEvents.ChatTyping event) {
         try {

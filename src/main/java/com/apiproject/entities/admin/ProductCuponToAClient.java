@@ -9,6 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
 
+/** Guardamos a que cliente le asignamos un cupon de producto y cuantos usos le damos. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

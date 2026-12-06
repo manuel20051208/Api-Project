@@ -6,6 +6,7 @@ import com.apiproject.entities.admin.Cupon;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos el cupon que se aplico a la compra y el descuento que representa. */
 public record CuponAppliedDTO(
         Long id,
         String code,

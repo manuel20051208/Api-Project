@@ -1,5 +1,6 @@
 package com.apiproject.DTOs.General;
 
+/** Devolvemos un producto destacado con el valor que usamos en el ranking. */
 public record TheThreeBestProducts(
         Long productId,
         Long userId,

@@ -20,5 +20,6 @@ public record PlatformTrustStatsDTO(
         Double repeatHireRate,
         List<CategoryStatsDTO> topCategories
 ) {
+    /** Devolvemos las cifras de confianza agrupadas por categoria de servicio. */
     public record CategoryStatsDTO(String category, long professionals, long completedJobs, Double averageRating) {}
 }

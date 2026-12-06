@@ -13,6 +13,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+/** Guardamos la venta normal por tienda, con el total y el descuento que se cobro. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

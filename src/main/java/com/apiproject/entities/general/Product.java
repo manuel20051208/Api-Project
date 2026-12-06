@@ -15,6 +15,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Guardamos el producto de una tienda con su precio, stock e imagenes del catalogo. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

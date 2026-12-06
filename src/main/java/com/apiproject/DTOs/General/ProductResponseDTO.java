@@ -7,6 +7,7 @@ import com.apiproject.entities.general.Product;
 
 import java.util.List;
 
+/** Devolvemos el producto normal con sus imagenes para mostrarlo en el catalogo. */
 public record ProductResponseDTO(
         Long id,
         String name,
@@ -18,6 +19,7 @@ public record ProductResponseDTO(
         Long userAdminId,
         List<ProductImageDTO> images
 ) {
+    // Armamos la respuesta con las imagenes para que el front no reciba la entidad de JPA.
     public static ProductResponseDTO fromEntity(Product product){
         return new ProductResponseDTO(
                 product.getId(),

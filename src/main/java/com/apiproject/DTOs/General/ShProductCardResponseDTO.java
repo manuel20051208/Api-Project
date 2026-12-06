@@ -6,6 +6,7 @@ import com.apiproject.repositories.projection.ShProductCardProjection;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos la tarjeta de un producto de segunda mano con su primera imagen y vendedor. */
 public record ShProductCardResponseDTO(
         Long id,
         String name,

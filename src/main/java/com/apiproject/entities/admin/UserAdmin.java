@@ -16,6 +16,7 @@ import org.hibernate.type.SqlTypes;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Guardamos la cuenta de la tienda: datos del negocio, ubicacion y modulos que tiene activos. */
 @Entity
 @Table(name = "users")
 @Data

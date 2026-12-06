@@ -8,6 +8,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
 
+/** Vinculamos un cupon con los productos normales a los que les puede dar descuento. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

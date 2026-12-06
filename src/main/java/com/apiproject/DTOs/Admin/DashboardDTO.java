@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Devolvemos los totales, meses y ventas recientes que mostramos en el dashboard. */
 public record DashboardDTO(
         BigDecimal totalSales,
         Long totalProducts,
@@ -26,6 +27,7 @@ public record DashboardDTO(
         this(BigDecimal.ZERO, 0L, 0L, List.of(new MonthlyDataDTO()), Page.empty(), from, to);
     }
 
+    /** Devolvemos los totales de un mes para dibujar la evolucion del dashboard. */
     public record MonthlyDataDTO(
             String monthName,
             BigDecimal monthlyTotal,

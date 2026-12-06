@@ -20,6 +20,7 @@ public class EmailVerificationMailListener {
 
     private final EmailVerificationMailer mailer;
 
+    // Mandamos el codigo solo cuando la cuenta ya quedo guardada.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onVerificationRequested(EmailVerificationRequestedEvent event) {

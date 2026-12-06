@@ -5,6 +5,7 @@ import com.apiproject.repositories.projection.PaymentCardDetailsProjection;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos la tarjeta guardada con sus datos visibles y su estado. */
 public record PaymentCardResponseDTO(
         Long id,
         Long clientId,
@@ -26,6 +27,7 @@ public record PaymentCardResponseDTO(
         );
     }
 
+    // Armamos la tarjeta desde la proyeccion de consulta, sin cargar toda la entidad.
     public static PaymentCardResponseDTO fromProjection(PaymentCardDetailsProjection paymentCard) {
         return new PaymentCardResponseDTO(
                 paymentCard.getId(),

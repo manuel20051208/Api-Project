@@ -51,17 +51,17 @@ public final class AppEvents {
     }
 
     /**
-     * Cambio en una contratacion de un profesional (V27/V28). change: CREATED, ACCEPTED, REJECTED,
-     * COMPLETED, CANCELLED o REVIEWED. professionalClientId = cuenta CLIENT del profesional;
-     * clientId = quien contrato. cancelledBy: CLIENT | PROFESSIONAL (solo en CANCELLED). rating solo en REVIEWED.
-     */
-    /**
      * El admin cambio sus modulos (V29). Se escucha en la misma transaccion (ProfessionalProfileService):
      * sin servicios su perfil profesional queda inactivo; con servicios vuelve a estar activo.
      */
     public record BusinessModulesChanged(Long adminId, boolean servicesEnabled) {
     }
 
+    /**
+     * Cambio en una contratacion de un profesional (V27/V28). change: CREATED, ACCEPTED, REJECTED,
+     * COMPLETED, CANCELLED o REVIEWED. professionalAdminId = cuenta ADMIN del profesional;
+     * clientId = quien contrato. cancelledBy: CLIENT | PROFESSIONAL (solo en CANCELLED). rating solo en REVIEWED.
+     */
     public record HireChanged(
             Long hireId,
             String change,

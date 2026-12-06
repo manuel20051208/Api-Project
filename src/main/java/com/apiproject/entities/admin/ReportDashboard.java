@@ -10,6 +10,7 @@ import net.jcip.annotations.Immutable;
 
 import java.time.LocalDateTime;
 
+/** Leemos la vista de reportes con las ventas listas para exportar a Excel o PDF. */
 @Entity
 @Immutable
 @Table(name = "report_view_dashboard")

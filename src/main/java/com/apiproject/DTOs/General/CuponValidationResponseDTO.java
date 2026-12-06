@@ -2,6 +2,7 @@ package com.apiproject.DTOs.General;
 
 import java.math.BigDecimal;
 
+/** Devolvemos si el cupon se puede usar y el motivo cuando no aplica. */
 public record CuponValidationResponseDTO(
         boolean valid,
         String message,

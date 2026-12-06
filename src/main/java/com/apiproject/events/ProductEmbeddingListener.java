@@ -20,6 +20,7 @@ public class ProductEmbeddingListener {
 
     private final ProductEmbeddingIndexer indexer;
 
+    // Actualizamos la busqueda solo cuando el cambio del producto ya hizo commit.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onProductChanged(ProductContentChangedEvent event) {

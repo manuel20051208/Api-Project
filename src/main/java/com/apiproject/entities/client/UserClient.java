@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Guardamos la cuenta del comprador y sus datos de contacto y tarjetas. */
 @Entity
 @DynamicUpdate
 @Table(name = "clients")

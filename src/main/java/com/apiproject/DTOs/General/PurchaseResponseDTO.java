@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Devolvemos los IDs, totales, descuentos e items de la compra normal. */
 public record PurchaseResponseDTO(
         Long saleId,
         List<Long> saleIds,

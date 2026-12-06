@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Guardamos el producto de segunda mano con su estado de uso, stock e imagenes. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

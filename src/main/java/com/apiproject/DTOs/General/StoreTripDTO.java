@@ -19,6 +19,7 @@ public record StoreTripDTO(
         Leg returnLeg,
         StoreRouteDTO.Geometry geometry
 ) {
+    /** Devolvemos una tienda en el orden en que conviene visitarla. */
     public record Stop(
             int order,
             Long adminId,
@@ -33,6 +34,7 @@ public record StoreTripDTO(
     ) {
     }
 
+    /** Devolvemos distancia y tiempo entre dos paradas del recorrido. */
     public record Leg(BigDecimal distanceKm, BigDecimal durationMin) {
     }
 }

@@ -3,6 +3,7 @@ package com.apiproject.DTOs.Auth;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.enums.ColorTypes;
 
+/** Devolvemos los datos y tokens de la sesion del admin, o su registro pendiente de verificar. */
 public record LoginAdminResponseDTO(
         Long id,
         String fullName,
@@ -17,6 +18,7 @@ public record LoginAdminResponseDTO(
         // Para renovar la sesion en POST /api/auth/refresh
         String refreshToken) {
 
+    // Armamos la sesion con los tokens despues de autenticar al admin.
     public static LoginAdminResponseDTO fromAdmin(UserAdmin userAdmin, String token, String refreshToken) {
         return new LoginAdminResponseDTO(
                 userAdmin.getId(),

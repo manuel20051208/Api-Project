@@ -5,6 +5,7 @@ import com.apiproject.repositories.projection.ProductReviewProjection;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos la resena junto con el producto y el cliente que la escribio. */
 public record ProductReviewResponseDTO(
         Long id,
         Long productId,
@@ -16,6 +17,7 @@ public record ProductReviewResponseDTO(
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
+    // Armamos la resena del listado con los nombres que ya trae la consulta.
     public static ProductReviewResponseDTO fromProjection(ProductReviewProjection review) {
         return new ProductReviewResponseDTO(
                 review.getId(),

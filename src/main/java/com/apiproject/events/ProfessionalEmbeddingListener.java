@@ -15,6 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class ProfessionalEmbeddingListener {
     private final ProfessionalEmbeddingIndexer indexer;
 
+    // Actualizamos la busqueda cuando el cambio del perfil ya quedo guardado.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onProfessionalChanged(ProfessionalContentChangedEvent event) {

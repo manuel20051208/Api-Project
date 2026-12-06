@@ -17,6 +17,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
+/** Guardamos los datos visibles de una tarjeta del cliente para usarla en sus compras. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

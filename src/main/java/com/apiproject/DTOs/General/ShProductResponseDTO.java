@@ -8,6 +8,7 @@ import com.apiproject.entities.general.SecondHandProduct;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Devolvemos el detalle de un producto de segunda mano con sus imagenes. */
 public record ShProductResponseDTO(
         Long id,
         String name,
@@ -21,6 +22,7 @@ public record ShProductResponseDTO(
         Long userAdminId,
         List<ShProductImageDTO> images
 ) {
+    // Armamos la respuesta con las imagenes sin devolver la entidad de JPA.
     public static ShProductResponseDTO fromEntity(SecondHandProduct product) {
         return new ShProductResponseDTO(
                 product.getId(),

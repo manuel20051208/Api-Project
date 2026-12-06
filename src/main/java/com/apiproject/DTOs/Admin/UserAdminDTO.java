@@ -3,6 +3,7 @@ package com.apiproject.DTOs.Admin;
 import com.apiproject.entities.admin.UserAdmin;
 import lombok.NonNull;
 
+/** Devolvemos los datos basicos de la cuenta del admin. */
 public record UserAdminDTO(
         String businessName,
         String fullName,

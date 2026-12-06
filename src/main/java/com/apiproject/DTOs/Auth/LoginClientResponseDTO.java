@@ -6,6 +6,7 @@ import com.apiproject.enums.ColorTypes;
 
 import java.time.LocalDateTime;
 
+/** Devolvemos los datos y tokens de la sesion del cliente, o su registro pendiente de verificar. */
 public record LoginClientResponseDTO(
         Long id,
         String fullName,
@@ -22,6 +23,7 @@ public record LoginClientResponseDTO(
         // Para renovar la sesion en POST /api/auth/refresh
         String refreshToken
 ) {
+    // Armamos la sesion con los tokens despues de autenticar al cliente.
     public static LoginClientResponseDTO fromClient(UserClient userClient, String token, String refreshToken) {
         return new LoginClientResponseDTO(
                 userClient.getId(),

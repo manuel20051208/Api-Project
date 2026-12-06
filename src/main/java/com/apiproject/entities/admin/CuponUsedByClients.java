@@ -11,6 +11,7 @@ import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 
+/** Registramos cada compra en la que un cliente uso un cupon de productos normales. */
 @Data
 @DynamicUpdate
 @AllArgsConstructor

@@ -39,6 +39,7 @@ public class EventMailListener {
     private final UserRepository userRepository;
     private final EmailPreferencesService emailPreferences;
 
+    // Mandamos el correo de compra confirmada cuando la venta ya quedo guardada.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPurchaseCompleted(PurchaseCompletedEvent event) {
@@ -62,6 +63,7 @@ public class EventMailListener {
         }));
     }
 
+    // Mandamos el cupon por correo despues de confirmar la asignacion.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onCouponAssigned(AppEvents.CouponAssigned event) {
@@ -84,6 +86,7 @@ public class EventMailListener {
         }
     }
 
+    // Avisamos por correo la cancelacion que ya quedo guardada.
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void onSaleCancelled(AppEvents.SaleCancelled event) {

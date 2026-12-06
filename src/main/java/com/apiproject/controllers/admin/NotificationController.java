@@ -17,6 +17,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Notificaciones del admin (venta nueva, stock bajo, cliente nuevo) por SSE y con historial.
+ * El id del admin sale del token, asi que cada uno solo ve las suyas. Solo ADMIN.
+ */
 @Tag(name = "Notifications", description = "Notificaciones del admin: venta nueva, stock bajo, cliente nuevo")
 @RestController
 @RequiredArgsConstructor

@@ -8,6 +8,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Usuario que queda metido en el SecurityContext cuando el JWT es valido.
+ * Es lo que llega con @AuthenticationPrincipal: de aca salen el id y el rol (ADMIN/CLIENT/MCP)
+ * para saber de quien son los datos que se estan tocando.
+ */
 public record AuthenticatedUser(
         Long id,
         String subject,

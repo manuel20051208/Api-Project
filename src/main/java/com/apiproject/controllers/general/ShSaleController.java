@@ -21,6 +21,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Compra e historial de segunda mano. Comprar y ver el historial propio es del CLIENT; el
+ * historial del admin (con filtro por cliente) es del ADMIN. La cancelacion la comparten los dos.
+ */
 @Tag(name = "Second Hand Sale", description = "Compra e historial de ventas de productos de segunda mano")
 @RestController
 @RequiredArgsConstructor

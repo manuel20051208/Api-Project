@@ -20,6 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/**
+ * Buscador de productos. Mezcla busqueda por significado (pgvector) con busqueda por texto
+ * (trigramas) y fusiona los resultados: si no hay embeddings, cae a solo texto sin romper.
+ * Tambien permite al admin reindexar su catalogo.
+ */
 @Tag(name = "Product search", description = "Busqueda de productos por significado (pgvector) y por texto")
 @RestController
 @RequiredArgsConstructor

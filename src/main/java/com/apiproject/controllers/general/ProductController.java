@@ -22,6 +22,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import java.util.List;
 
+/**
+ * Catalogo y CRUD de productos normales. La lectura del catalogo es publica (cualquiera ve los
+ * productos activos y sus imagenes); crear, editar y dar de baja es solo del ADMIN dueno.
+ */
 @Tag(name = "Product", description = "Catalogo y CRUD de productos de la tienda")
 @RestController
 @RequiredArgsConstructor
@@ -70,6 +74,7 @@ public class ProductController {
         return ResponseEntity.ok(products);
     }
 
+    // Sin page/size devuelve el array completo (cacheado); con alguno, el Page de la categoria.
     @Operation(
             summary = "Buscar productos por categoria",
             description = "Busqueda por categoria sin distinguir mayusculas/minusculas. Devuelve lista vacia si no hay coincidencias."
@@ -121,6 +126,7 @@ public class ProductController {
         return productService.save(request, authenticatedUser.id());
     }
 
+    // deleteSafe recibe la entidad por form/query (legado): solo usa el id y pone active=false.
     @Operation(
             summary = "Desactivar un producto (borrado suave) (ADMIN)",
             description = "Recibe el producto por parametros de formulario/query (no JSON) y solo marca active=false; no borra la fila. Lanza 404 si el producto no existe."

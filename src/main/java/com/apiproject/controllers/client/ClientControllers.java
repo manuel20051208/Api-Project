@@ -28,6 +28,11 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 
+/**
+ * Todo lo del cliente: registro, login, perfil, foto, tarjetas simuladas e historial de compras.
+ * Login/registro y la ficha publica de la tienda son publicos; el resto exige CLIENT y saca el
+ * id del token para que nadie toque datos de otro.
+ */
 @Tag(name = "Client", description = "Registro, perfil, tarjetas simuladas e historial de compras del cliente")
 @RestController
 @RequiredArgsConstructor

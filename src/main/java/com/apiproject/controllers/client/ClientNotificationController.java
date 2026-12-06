@@ -17,6 +17,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Notificaciones del cliente: compra confirmada, cupon asignado, venta cancelada y avisos de
+ * contrataciones. Mismo esquema que las del admin: SSE en vivo mas historial. Solo CLIENT.
+ */
 @Tag(name = "Client notifications", description = "Notificaciones del cliente: compra confirmada, cupon asignado, venta cancelada por la tienda")
 @RestController
 @RequiredArgsConstructor

@@ -21,6 +21,11 @@ import java.time.LocalDate;
 import static org.springframework.http.HttpStatus.CREATED;
 import static org.springframework.http.HttpStatus.OK;
 
+/**
+ * Perfil de servicios del negocio (ADMIN), su catalogo de servicios, la ficha publica, la
+ * confianza y el dashboard de contrataciones. El perfil y los servicios son del ADMIN; la ficha,
+ * reseñas y estadisticas se pueden ver sin sesion.
+ */
 @Tag(name = "Profesionales", description = "Perfil de servicios del negocio (ADMIN), ficha publica y confianza")
 @RestController
 @RequiredArgsConstructor

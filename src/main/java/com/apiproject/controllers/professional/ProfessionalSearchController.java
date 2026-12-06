@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProfessionalSearchController {
     private final NearbyProfessionalSearchService service;
 
+    // Busca negocios de servicios dentro del radio; q es opcional (sin texto trae todos los cercanos).
     @GetMapping("/nearby")
     public NearbyProfessionalSearchResponseDTO nearby(@RequestParam(required = false) String q,
                                                         @RequestParam(required = false) Double lat,

@@ -8,6 +8,10 @@ import org.springframework.context.annotation.Configuration;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Deja listo el cliente de Cloudinary con las credenciales del .env/entorno.
+ * Todas las fotos (productos, segunda mano, perfiles) se suben por aca; secure=true para que las URLs salgan https.
+ */
 @Configuration
 public class CloudinaryConfig {
 

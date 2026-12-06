@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.*;
 
 import static org.springframework.http.HttpStatus.CREATED;
 
+/**
+ * Contrataciones de servicios: el cliente solicita, el admin acepta/rechaza/completa y el cliente
+ * reseña al terminar. El detalle y la cancelacion los ven las dos partes; el service valida que
+ * quien pregunta sea parte de la contratacion.
+ */
 @Tag(name = "Contrataciones", description = "Solicitudes, decisiones y reseñas verificadas")
 @RestController
 @RequiredArgsConstructor
@@ -69,6 +74,7 @@ public class ServiceHireController {
         return ResponseEntity.status(CREATED).body(hires.review(user.id(), id, body));
     }
 
+    // Arma el "quien pregunta" segun el rol; los ids de cliente y admin pueden chocar, por eso va el tipo.
     private static ServiceHireService.Party party(AuthenticatedUser user) {
         return user.isAdmin() ? ServiceHireService.Party.admin(user.id()) : ServiceHireService.Party.client(user.id());
     }

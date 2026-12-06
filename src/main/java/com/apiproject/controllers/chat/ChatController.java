@@ -23,6 +23,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Chat entre cliente y tienda. El cliente abre la conversacion; despues las dos partes leen y
+ * escriben. Los mensajes se guardan en Postgres y se entregan en vivo por SSE (/stream).
+ */
 @Tag(name = "Chat", description = "Chat cliente <-> tienda (V30). En vivo por GET /api/chat/stream: MESSAGE, READ, TYPING")
 @RestController
 @RequiredArgsConstructor
@@ -99,6 +103,7 @@ public class ChatController {
         return Map.of("unread", service.unreadCount(party(user)));
     }
 
+    // Arma el "quien pregunta" para el service: id y si es admin. Asi el chat valida que sea parte.
     private static Party party(AuthenticatedUser user) {
         return new Party(user.id(), user.isAdmin());
     }

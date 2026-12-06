@@ -15,6 +15,11 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
 
+/**
+ * Firma y valida los JWT. El token lleva el id, el email (subject) y el tipo de cuenta,
+ * mas un jti que sirve para revocarlo en el logout. La llave y la duracion salen de
+ * jwt.secret.key y jwt.expiration-ms.
+ */
 @Service
 public class JwtService {
 
@@ -32,6 +37,8 @@ public class JwtService {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
+    // Admin y cliente firman igual: lo unico que cambia es el accountType, que viaja como claim y
+    // luego se convierte en el rol ROLE_ADMIN / ROLE_CLIENT.
     public String generateAdminToken(Long userId, String email, String accountType) {
         validateCredential(userId, email, accountType);
         Date now = new Date();

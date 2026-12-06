@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Favoritos del cliente. El id sale del token, asi que un cliente solo ve y cambia los suyos.
+ * Marcar/quitar es idempotente para que el corazon del catalogo no falle si se toca dos veces.
+ */
 @Tag(name = "Favorites", description = "Productos favoritos del cliente autenticado")
 @RestController
 @RequiredArgsConstructor

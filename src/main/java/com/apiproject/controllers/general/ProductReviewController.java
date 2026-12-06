@@ -13,6 +13,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * Reseñas de producto (estrellas + texto). Leer es publico; escribir, editar y borrar es del
+ * CLIENT, y solo puede reseñar productos que compro (una reseña por producto).
+ */
 @Tag(name = "Product Reviews", description = "Reseñas de productos hechas por clientes")
 @RestController
 @RequiredArgsConstructor

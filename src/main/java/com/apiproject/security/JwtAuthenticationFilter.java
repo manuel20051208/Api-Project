@@ -17,6 +17,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Optional;
 
+/**
+ * Lee el header Authorization, valida el JWT y, si esta bueno, deja el usuario autenticado
+ * en el SecurityContext. Si no hay token o esta mal, deja pasar la peticion como anonima y
+ * las reglas de SecurityConfig deciden si era publica o si toca 401.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j

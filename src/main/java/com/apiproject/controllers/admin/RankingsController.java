@@ -17,6 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Top 3 de clientes y productos del admin. Sin fechas usa las vistas materializadas (rapidas,
+ * se refrescan cada 5 min); con from/to consulta las tablas en vivo para que el rango sea exacto.
+ */
 @Tag(name = "Rankings", description = "Top clients and products rankings")
 @RestController
 @RequiredArgsConstructor
@@ -25,6 +29,7 @@ public class RankingsController {
 
     private final RankingsService rankingsService;
 
+    // Clientes que mas compraron; el admin se filtra del token para no mezclar tiendas.
     @Operation(summary = "Get the top 3 best clients by number of purchases",
             description = "from/to opcionales (yyyy-MM-dd, inclusivos). Sin ellos: historico completo (vista materializada, refresco cada 5 min).")
     @GetMapping("/best-clients")
@@ -35,6 +40,7 @@ public class RankingsController {
         return rankingsService.getBestClients(authenticatedUser.id(), from, to);
     }
 
+    // Productos mas vendidos (normales + segunda mano, con su tipo en la respuesta).
     @Operation(summary = "Get the top 3 best products by number of purchases",
             description = "from/to opcionales (yyyy-MM-dd, inclusivos). Sin ellos: historico completo (vista materializada, refresco cada 5 min).")
     @GetMapping("/best-products")

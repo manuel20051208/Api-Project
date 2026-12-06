@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las asignaciones de cupones normales y sus límites por cliente. */
 @Repository
 public interface ProductCuponToAClientRepository extends JpaRepository<ProductCuponToAClient, Long> {
 

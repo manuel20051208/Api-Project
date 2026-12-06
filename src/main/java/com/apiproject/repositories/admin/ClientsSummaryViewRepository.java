@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 public interface ClientsSummaryViewRepository
         extends Repository<UserClient, Long> {
 
+    // Leemos la vista para reutilizar el resumen de ventas sin reconstruirlo aquí.
     @Query(value = "SELECT * FROM clients_summary WHERE user_id = :userId",
             countQuery = "SELECT count(*) FROM clients_summary WHERE user_id = :userId",
             nativeQuery = true)
@@ -21,6 +22,7 @@ public interface ClientsSummaryViewRepository
             Pageable pageable
     );
 
+    // Traemos solo los registros de este admin para no mezclar datos de otras tiendas.
     @Query(value = "SELECT * FROM clients_summary WHERE user_id = :userId AND full_name ILIKE :clientName",
             countQuery = "SELECT count(*) FROM clients_summary WHERE user_id = :userId AND full_name ILIKE :clientName",
             nativeQuery = true)
@@ -30,6 +32,7 @@ public interface ClientsSummaryViewRepository
             Pageable pageable
     );
 
+    // Traemos solo los registros de este admin para no mezclar datos de otras tiendas.
     @Query(value = "SELECT * FROM clients_summary WHERE user_id = :userId AND email ILIKE :clientEmail",
             countQuery = "SELECT count(*) FROM clients_summary WHERE user_id = :userId AND email ILIKE :clientEmail",
             nativeQuery = true)

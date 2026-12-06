@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Traemos reseñas y calculamos su promedio para mostrar la valoración del producto. */
 @Repository
 public interface ProductReviewRepository extends JpaRepository<ProductReviews, Long> {
 

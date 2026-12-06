@@ -11,12 +11,14 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/** Traemos los ítems e historiales de segunda mano para cliente y admin. */
 @Repository
 public interface ShSaleItemRepository extends JpaRepository<ShSalesItem, Long> {
 
     /** Items de una venta SH (para cancelaciones). */
     List<ShSalesItem> findByShSaleId(Long saleId);
 
+    // Traemos el historial por tramos para no cargar todas las compras de una vez.
     @Query(value = """
             SELECT si.id,
                    s.id AS sale_id,

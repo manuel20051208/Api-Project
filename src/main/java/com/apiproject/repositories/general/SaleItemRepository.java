@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
+/** Traemos los ítems de una venta y comprobamos compras antes de permitir reseñas. */
 @Repository
 public interface SaleItemRepository extends JpaRepository<SalesItem, Long> {
 

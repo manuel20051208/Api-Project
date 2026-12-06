@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Traemos las notificaciones del admin por tramos y registramos cuáles ya leyó. */
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
     /** Las mas nuevas primero; beforeId para paginar hacia atras (null = desde la ultima). */
@@ -36,11 +37,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByAdminIdAndReadAtIsNull(Long adminId);
 
+    // Marcamos como leído solo lo que pertenece al usuario indicado.
     @Modifying
     @Query(value = "UPDATE notifications SET read_at = :now WHERE id = :id AND admin_id = :adminId AND read_at IS NULL",
             nativeQuery = true)
     int markRead(@Param("id") Long id, @Param("adminId") Long adminId, @Param("now") LocalDateTime now);
 
+    // Marcamos como leído solo lo que pertenece al usuario indicado.
     @Modifying
     @Query(value = "UPDATE notifications SET read_at = :now WHERE admin_id = :adminId AND read_at IS NULL",
             nativeQuery = true)

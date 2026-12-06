@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos el cupón asignado con servicio y cliente sin cargar la entidad completa. */
 public interface ServiceCuponAssignmentProjection {
     Long getId();
     Long getClientId();

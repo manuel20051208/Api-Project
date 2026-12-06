@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos el resumen de compras y gasto del cliente sin cargar la entidad completa. */
 public interface ClientSummaryProjection {
     Long getId();
     Long getUserId();

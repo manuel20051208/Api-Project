@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos los servicios de cada profesional y su catálogo activo paginado. */
 @Repository
 public interface ServiceOfferedRepository extends JpaRepository<ServiceOffered, Long> {
 

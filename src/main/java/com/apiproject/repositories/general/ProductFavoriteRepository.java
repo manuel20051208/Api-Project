@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
+/** Traemos los favoritos del cliente y evitamos duplicados al guardarlos. */
 public interface ProductFavoriteRepository extends JpaRepository<ProductFavorite, Long> {
 
     /** Favoritos del cliente con la primera imagen (menor display_order) de cada producto. */

@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import java.time.LocalDateTime;
 
+/** Recibimos cada compra del cliente con descuentos y estado sin cargar la entidad completa. */
 public interface ClientHistoryProjection {
     Long getSaleItemId();
     Long getClientId();

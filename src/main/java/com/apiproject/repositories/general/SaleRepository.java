@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
 
+/** Consultamos ventas y bloqueamos sus filas cuando una operación puede cruzarse con otra. */
 @Repository
 public interface SaleRepository extends JpaRepository<Sale, Long> {
     Optional<Sale> findById(Long id);

@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Collection;
 
+/** Buscamos tiendas por ubicación y calculamos su distancia para el mapa. */
 public interface StoreLocatorRepository extends Repository<UserAdmin, Long> {
 
     /** Telefonos de las tiendas seleccionadas en una sola consulta. */

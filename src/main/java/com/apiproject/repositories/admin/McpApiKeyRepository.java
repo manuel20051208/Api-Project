@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Buscamos las claves MCP activas del admin y registramos cuándo se usaron. */
 public interface McpApiKeyRepository extends JpaRepository<McpApiKey, Long> {
 
     /** Lo que usa el filtro en cada peticion a /mcp: la key por su hash, solo si no esta revocada. */

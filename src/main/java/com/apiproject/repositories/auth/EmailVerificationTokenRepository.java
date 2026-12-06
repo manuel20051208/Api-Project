@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Consultamos códigos de verificación de correo para validar su estado antes de usarlos. */
 public interface EmailVerificationTokenRepository extends JpaRepository<EmailVerificationToken, Long> {
 
     /**
@@ -47,6 +48,7 @@ public interface EmailVerificationTokenRepository extends JpaRepository<EmailVer
     int invalidatePending(@Param("userId") Long userId, @Param("accountType") String accountType,
                           @Param("now") LocalDateTime now);
 
+    // Devolvemos una unidad cuando se revierte un canje de cantidad limitada.
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE email_verification_tokens SET attempts = attempts + 1 WHERE id = :id", nativeQuery = true)
     int incrementAttempts(@Param("id") Long id);
@@ -88,6 +90,7 @@ public interface EmailVerificationTokenRepository extends JpaRepository<EmailVer
     int markAllUsed(@Param("userId") Long userId, @Param("accountType") String accountType,
                     @Param("now") LocalDateTime now);
 
+    // Limpiamos registros que ya no sirven para que no sigan apareciendo en consultas.
     @Modifying
     @Query(value = "DELETE FROM email_verification_tokens WHERE expires_at < :cutoff", nativeQuery = true)
     int deleteExpiredBefore(@Param("cutoff") LocalDateTime cutoff);

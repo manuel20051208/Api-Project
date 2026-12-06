@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las imágenes del producto en su orden para mostrar bien el catálogo. */
 @Repository
 public interface ProductImageRepository extends JpaRepository<ProductImage, Long> {
     @Query(value = "SELECT COUNT(*) FROM product_image WHERE product_id = :productId", nativeQuery = true)

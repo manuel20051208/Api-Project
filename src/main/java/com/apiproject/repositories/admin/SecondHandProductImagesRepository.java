@@ -11,6 +11,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Traemos las imágenes de segunda mano en su orden para mostrar bien cada ficha. */
 @Repository
 public interface SecondHandProductImagesRepository extends JpaRepository<SecondHandProductImage, Long> {
 

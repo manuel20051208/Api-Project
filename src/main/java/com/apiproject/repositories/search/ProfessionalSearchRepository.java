@@ -173,6 +173,7 @@ public class ProfessionalSearchRepository {
                 """, (rs, row) -> mapSource(rs), afterId, size);
     }
 
+    // Limpiamos registros que ya no sirven para que no sigan apareciendo en consultas.
     public int deleteOrphanEmbeddings() {
         return jdbc.update("DELETE FROM professional_embeddings e WHERE NOT EXISTS "
                 + "(SELECT 1 FROM professional_profiles p WHERE p.id = e.profile_id AND p.active)");

@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Sumamos las ventas del admin por mes para mostrar sus totales en el dashboard. */
 public interface DashboardRepository extends Repository<Sale, Integer> {
 
     /**

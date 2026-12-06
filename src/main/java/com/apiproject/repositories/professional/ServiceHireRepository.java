@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
+/** Consultamos contrataciones de servicios y bloqueamos sus filas cuando una operación puede cruzarse con otra. */
 public interface ServiceHireRepository extends JpaRepository<ServiceHire, Long> {
     @Query(value = "SELECT * FROM service_hires WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<ServiceHire> findLocked(@Param("id") Long id);

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
+/** Buscamos clientes por id o correo y traemos su historial de compras. */
 @Repository
 public interface ClientRepository extends JpaRepository<UserClient, Long> {
     Optional<UserClient> findById(Long id);
@@ -41,9 +42,11 @@ public interface ClientRepository extends JpaRepository<UserClient, Long> {
     @Query("update UserClient c set c.emailVerified = true where c.id = :id")
     void markEmailVerified(@Param("id") Long id);
 
+    // Traemos el historial por tramos para no cargar todas las compras de una vez.
     @Query(value = "SELECT * FROM view_of_client_history WHERE client_id = :clientId",nativeQuery = true)
     List<ClientHistoryProjection> showClientBuy(@Param("clientId") Long clientId);
 
+    // Traemos el historial por tramos para no cargar todas las compras de una vez.
     @Query(value = "SELECT * FROM view_of_client_history WHERE client_id = :clientId",
             countQuery = "SELECT count(*) FROM view_of_client_history WHERE client_id = :clientId",
             nativeQuery = true)

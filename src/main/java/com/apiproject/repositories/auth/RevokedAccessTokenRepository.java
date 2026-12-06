@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 
+/** Consultamos tokens de acceso revocados para validar su estado antes de usarlos. */
 public interface RevokedAccessTokenRepository extends JpaRepository<RevokedAccessToken, String> {
 
     /** Idempotente: hacer logout dos veces con el mismo token no falla. */
@@ -18,6 +19,7 @@ public interface RevokedAccessTokenRepository extends JpaRepository<RevokedAcces
             """, nativeQuery = true)
     int insertIfAbsent(@Param("jti") String jti, @Param("expiresAt") LocalDateTime expiresAt);
 
+    // Limpiamos registros que ya no sirven para que no sigan apareciendo en consultas.
     @Modifying
     @Query(value = "DELETE FROM revoked_access_tokens WHERE expires_at < :now", nativeQuery = true)
     int deleteExpiredBefore(@Param("now") LocalDateTime now);

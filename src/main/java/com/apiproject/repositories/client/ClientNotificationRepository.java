@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** Traemos las notificaciones del cliente por tramos y registramos cuáles ya leyó. */
 public interface ClientNotificationRepository extends JpaRepository<ClientNotification, Long> {
 
     /** Las mas nuevas primero; beforeId para paginar hacia atras (null = desde la ultima). */
@@ -33,11 +34,13 @@ public interface ClientNotificationRepository extends JpaRepository<ClientNotifi
 
     long countByClientIdAndReadAtIsNull(Long clientId);
 
+    // Marcamos como leído solo lo que pertenece al usuario indicado.
     @Modifying
     @Query(value = "UPDATE client_notifications SET read_at = :now WHERE id = :id AND client_id = :clientId AND read_at IS NULL",
             nativeQuery = true)
     int markRead(@Param("id") Long id, @Param("clientId") Long clientId, @Param("now") LocalDateTime now);
 
+    // Marcamos como leído solo lo que pertenece al usuario indicado.
     @Modifying
     @Query(value = "UPDATE client_notifications SET read_at = :now WHERE client_id = :clientId AND read_at IS NULL",
             nativeQuery = true)

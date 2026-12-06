@@ -30,6 +30,7 @@ public class ProfessionalDashboardService {
     private final JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
+    // Reunimos contrataciones, ingresos y confianza dentro del rango que pide el admin.
     public ProfessionalDashboardDTO dashboard(Long adminId, LocalDate from, LocalDate to) {
         LocalDate end = to == null ? LocalDate.now() : to;
         LocalDate start = from == null ? end.minusDays(29) : from;
@@ -78,6 +79,7 @@ public class ProfessionalDashboardService {
                 .map(e -> new ProfessionalDashboardDTO.Day(e.getKey(), e.getValue()[0], e.getValue()[1], money.get(e.getKey())))
                 .toList();
 
+        // Ordenamos los servicios por contrataciones completadas para mostrar los cinco principales del rango.
         List<ProfessionalDashboardDTO.TopService> top = jdbc.query("""
                 SELECT s.id, s.name_of_service, count(*) AS hires,
                        count(*) FILTER (WHERE h.status = 'COMPLETED') AS completed,

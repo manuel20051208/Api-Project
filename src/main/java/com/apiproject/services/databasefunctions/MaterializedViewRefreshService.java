@@ -16,6 +16,7 @@ import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+// Refrescamos los rankings y caches de productos fuera de las peticiones para que las consultas frecuentes respondan rapido.
 public class MaterializedViewRefreshService {
 
     private final JdbcTemplate jdbcTemplate;
@@ -23,6 +24,7 @@ public class MaterializedViewRefreshService {
     private final CacheManager cacheManager;
 
     @Scheduled(fixedDelay = 5 * 60 * 1000)
+    // Refrescamos el ranking materializado para que el dashboard lea resultados preparados.
     public void refreshTopProductsView() {
         // Nota: no se puede ejecutar dos queries en un execute, te lanzara un exception (Lo probé en spring boot 3.5.16)
         jdbcTemplate.execute(
@@ -55,6 +57,7 @@ public class MaterializedViewRefreshService {
             key = "'all'"
     )
     @Transactional(readOnly = true)
+    // Renovamos el cache de productos para no servir un catalogo viejo.
     public List<ProductResponseDTO> refreshClientProductsCache() {
         return productRepository.findAllActiveWithImages()
                 .stream()

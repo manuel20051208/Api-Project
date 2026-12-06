@@ -69,6 +69,7 @@ public class NearbyProfessionalSearchService {
     }
 
     @Transactional(readOnly = true)
+    // Combinamos cercania, coincidencia del texto y confianza para ordenar profesionales.
     public NearbyProfessionalSearchResponseDTO search(String q, Double lat, Double lng, Double radiusKm,
                                                        Integer limit, String category, Boolean availableOnly,
                                                        Double minRating) {

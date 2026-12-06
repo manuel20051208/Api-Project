@@ -49,11 +49,13 @@ public class ProfessionalProfileService {
     private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
+    // Traemos el perfil del admin para que pueda editar sus servicios.
     public ProfessionalProfileDTO mine(Long adminId) {
         return dto(requireMine(adminId));
     }
 
     @Transactional(readOnly = true)
+    // Mostramos el perfil activo que veran los clientes.
     public ProfessionalProfileDTO publicProfile(Long id) {
         return dto(profiles.findByIdAndActiveTrue(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Profesional no encontrado")));
     }
@@ -135,6 +137,7 @@ public class ProfessionalProfileService {
     }
 
     @Transactional
+    // Agregamos un servicio al catalogo del profesional.
     public ProfessionalOfferingDTO createOffering(Long adminId, ProfessionalOfferingRequestDTO request) {
         ProfessionalProfile profile = requireActiveMine(adminId);
         checkLimit(adminId);
@@ -147,6 +150,7 @@ public class ProfessionalProfileService {
     }
 
     @Transactional
+    // Editamos solo un servicio que pertenece a este admin.
     public ProfessionalOfferingDTO updateOffering(Long adminId, Long id, ProfessionalOfferingRequestDTO request) {
         ProfessionalProfile profile = requireActiveMine(adminId);
         ServiceOffered service = requireOwnedService(adminId, id);
@@ -158,16 +162,19 @@ public class ProfessionalProfileService {
     }
 
     @Transactional
+    // Damos de baja el servicio sin borrar las contrataciones anteriores.
     public void deactivateOffering(Long adminId, Long id) {
         ProfessionalProfile profile = requireActiveMine(adminId);
         requireOwnedService(adminId, id).setActive(false);
         events.publishEvent(new ProfessionalContentChangedEvent(profile.getId()));
     }
 
+    // Exigimos que el admin tenga perfil antes de operar sus servicios.
     public ProfessionalProfile requireMine(Long adminId) {
         return profiles.findByAdminId(adminId).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "No tienes perfil profesional"));
     }
 
+    // Exigimos un perfil activo para las operaciones que deben estar visibles.
     public ProfessionalProfile requireActiveMine(Long adminId) {
         ProfessionalProfile profile = requireMine(adminId);
         if (!profile.isActive()) throw new ResponseStatusException(NOT_FOUND, "No tienes perfil profesional activo");
@@ -231,5 +238,6 @@ public class ProfessionalProfileService {
         return admin.getFullName();
     }
 
+    // Devolvemos el perfil junto con si lo acabamos de crear, para responder 201 o 200.
     public record UpsertResult(ProfessionalProfileDTO profile, boolean created) {}
 }

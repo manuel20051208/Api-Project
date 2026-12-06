@@ -42,9 +42,11 @@ public final class MailTemplates {
         }
     }
 
+    // Guardamos una pareja de etiqueta y valor para mostrar detalles en el correo.
     public record Row(String label, String value) {
     }
 
+    // Guardamos el nombre, color y enlace que comparten los correos de la marca.
     public record Brand(String name, String color, String siteUrl) {
     }
 

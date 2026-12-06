@@ -106,6 +106,7 @@ public class ProductEmbeddingIndexer {
 
     @Scheduled(initialDelayString = "${app.search.backfill-initial-delay-ms:60000}",
             fixedDelayString = "${app.search.backfill-interval-ms:600000}")
+    // Completamos vectores faltantes y quitamos los de productos que ya no deben aparecer.
     public void backfill() {
         vectorStoreStatus.refresh();
         if (!vectorStoreStatus.semanticEnabled()) {

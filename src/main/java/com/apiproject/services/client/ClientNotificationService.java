@@ -38,6 +38,7 @@ public class ClientNotificationService {
     private final NotificationStreamHub hub;
 
     @Transactional
+    // Guardamos el aviso del cliente para que pueda consultarlo aunque no tenga SSE abierto.
     public ClientNotification notify(Long clientId, String type, String message) {
         ClientNotification n = new ClientNotification();
         n.setClientId(clientId);
@@ -49,6 +50,7 @@ public class ClientNotificationService {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
+                // Empujamos los avisos pendientes solo cuando la transaccion ya quedo confirmada.
                 public void afterCommit() {
                     push.run();
                 }
@@ -60,6 +62,7 @@ public class ClientNotificationService {
     }
 
     @Transactional(readOnly = true)
+    // Traemos avisos con cursores para cargar nuevos o anteriores sin repetirlos.
     public List<ClientNotificationResponseDTO> list(Long clientId, Long sinceId, Long beforeId, int limit) {
         if (limit < 1 || limit > MAX_LIMIT) {
             throw new ResponseStatusException(BAD_REQUEST, "limit debe estar entre 1 y " + MAX_LIMIT);
@@ -71,6 +74,7 @@ public class ClientNotificationService {
     }
 
     @Transactional(readOnly = true)
+    // Contamos los avisos del cliente que siguen sin leer.
     public long unreadCount(Long clientId) {
         return repository.countByClientIdAndReadAtIsNull(clientId);
     }
@@ -85,6 +89,7 @@ public class ClientNotificationService {
     }
 
     @Transactional
+    // Marcamos de una vez todos los avisos pendientes del cliente.
     public int markAllRead(Long clientId) {
         return repository.markAllRead(clientId, LocalDateTime.now());
     }

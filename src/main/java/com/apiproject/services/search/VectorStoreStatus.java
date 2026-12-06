@@ -27,6 +27,7 @@ public class VectorStoreStatus {
         return embeddingClient.isEnabled() && tableExists();
     }
 
+    // Comprobamos si esta disponible la tabla de vectores.
     public boolean tableExists() {
         Boolean cached = tableExists;
         if (cached == null) {
@@ -35,6 +36,7 @@ public class VectorStoreStatus {
         return cached;
     }
 
+    // Revisamos otra vez el estado cuando puede haber cambiado la BD.
     public boolean refresh() {
         boolean exists;
         try {

@@ -18,12 +18,14 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @Service
 @RequiredArgsConstructor
+// Armamos las senales de confianza desde contrataciones y resenas verificadas.
 public class ProfessionalTrustService {
     private final JdbcTemplate jdbc;
     private final ProfessionalProfileRepository profiles;
     private final EntityManager entityManager;
 
     @Transactional(readOnly = true)
+    // Calculamos los indicadores de confianza de un perfil con contrataciones reales.
     public ProfessionalTrustDTO forProfile(Long id) {
         return forProfile(profiles.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Profesional no encontrado")));
@@ -35,6 +37,7 @@ public class ProfessionalTrustService {
     @Transactional(readOnly = true)
     public ProfessionalTrustDTO forProfile(ProfessionalProfile profile) {
         entityManager.flush();
+        // Sacamos tasas, mediana y distribucion en una consulta para calcular la confianza con el mismo corte de datos.
         Map<String, Object> row = jdbc.queryForMap("""
                 SELECT c.email_verified AS verified,
                        (SELECT count(*) FROM service_hires h WHERE h.profile_id=p.id) AS total,
@@ -87,6 +90,7 @@ public class ProfessionalTrustService {
     @Transactional(readOnly = true)
     public PlatformTrustStatsDTO platform() {
         entityManager.flush();
+        // Contamos perfiles activos y calculamos tasas globales con subconsultas para no multiplicar filas por cada resena.
         Map<String, Object> row = jdbc.queryForMap("""
                 SELECT count(*) AS professionals, count(*) FILTER (WHERE p.available) AS available,
                        (SELECT count(*) FROM service_hires h JOIN professional_profiles x ON x.id=h.profile_id WHERE x.active AND h.status='COMPLETED') AS completed,
@@ -99,6 +103,7 @@ public class ProfessionalTrustService {
                        (SELECT count(DISTINCT h.client_id) FROM service_hires h JOIN professional_profiles x ON x.id=h.profile_id WHERE x.active AND h.status='COMPLETED') AS client_pairs
                 FROM professional_profiles p WHERE p.active
                 """);
+        // Agrupamos por categoria y contamos contrataciones distintas para que las resenas no dupliquen totales.
         List<PlatformTrustStatsDTO.CategoryStatsDTO> categories = jdbc.query("""
                 SELECT p.category, count(DISTINCT p.id) AS professionals,
                        count(DISTINCT h.id) FILTER (WHERE h.status='COMPLETED') AS completed,

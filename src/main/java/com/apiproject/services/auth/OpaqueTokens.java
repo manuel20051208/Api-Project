@@ -18,12 +18,14 @@ public final class OpaqueTokens {
     private OpaqueTokens() {
     }
 
+    // Generamos un valor aleatorio para que nadie pueda adivinar un token valido.
     public static String newRawToken() {
         byte[] bytes = new byte[32]; // 256 bits
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    // Guardamos solo el hash del token y comparamos contra el valor que llega.
     public static String sha256(String raw) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));

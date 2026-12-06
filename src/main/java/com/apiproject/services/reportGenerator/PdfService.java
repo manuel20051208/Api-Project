@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
+// Armamos el reporte de ventas en PDF con los datos ya calculados para el rango solicitado.
 public class PdfService implements ReportService {
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -34,6 +35,7 @@ public class PdfService implements ReportService {
     private static final Color TEXT_COLOR = new Color(33, 37, 41);
 
     @Override
+    // Dibujamos las filas y totales del reporte en un PDF descargable.
     public byte[] export(List<ReportDashboardProjection> data) throws IOException {
         Document document = new Document(PageSize.A4.rotate(), 20, 20, 20, 20);
         try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {

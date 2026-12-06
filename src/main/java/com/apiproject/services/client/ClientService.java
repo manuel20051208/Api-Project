@@ -45,6 +45,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 @RequiredArgsConstructor
+// Reunimos los datos, tarjetas y acceso del cliente; cada cambio se valida contra la cuenta que lo pide.
 public class ClientService {
     private final ClientRepository clientRepository;
     private final PaymentCardRepository paymentCardRepository;
@@ -56,6 +57,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.CLIENT_HISTORY, key = "#userId", sync = true)
+    // Traemos el historial de compras del cliente desde la vista que une ventas normales y segunda mano.
     public List<ClientHistoryProjection> showBuys(Long userId) {
         return clientRepository.showClientBuy(userId);
     }
@@ -63,6 +65,7 @@ public class ClientService {
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.CLIENT_HISTORY,
             key = "#userId + '-' + #page + '-' + #size + '-' + #sort", sync = true)
+    // Paginamos el historial para que una cuenta con muchas compras no cargue todo de golpe.
     public Page<ClientHistoryProjection> showBuysPaginated(Long userId, int page, int size, String sort) {
         validateHistoryPagination(page, size);
         return clientRepository.showClientBuyPaginated(userId, PageRequest.of(page, size, resolveHistorySort(sort)));
@@ -70,6 +73,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.CLIENT_RESPONSE, key = "#id", sync = true)
+    // Buscamos los datos publicos del cliente por su id.
     public ClientResponseDTO searForClientId(Long id) {
         return clientRepository.findSummaryById(id)
                 .map(this::toClientResponse)
@@ -78,6 +82,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.CLIENT_PROFILE_PHOTO, key = "#clientId", sync = true)
+    // Devolvemos la foto del perfil si existe.
     public ResponseEntity<Void> obtenerFotoPerfil(Long clientId) {
         validateAuthenticatedClient(clientId);
 
@@ -104,6 +109,7 @@ public class ClientService {
             put = @CachePut(value = CacheConstants.CLIENT_RESPONSE, key = "#clientId"),
             evict = @CacheEvict(value = CacheConstants.CLIENT_PROFILE_PHOTO, key = "#clientId")
     )
+    // Subimos la foto y guardamos su referencia en el perfil del cliente.
     public ClientResponseDTO subirFotoPerfil(Long clientId, MultipartFile file) throws IOException {
         validateAuthenticatedClient(clientId);
         validateProfilePhoto(file);
@@ -126,6 +132,7 @@ public class ClientService {
 
     @Transactional
     @CachePut(value = CacheConstants.CLIENT_RESPONSE, key = "#id")
+    // Actualizamos los datos permitidos y pedimos verificar otra vez si cambia el correo.
     public ClientResponseDTO modifyData(Long id, UpdateClientRequestDTO request) {
         validateAuthenticatedClient(id);
         if (request == null) {
@@ -211,6 +218,7 @@ public class ClientService {
     }
 
     @Transactional
+    // Validamos credenciales y verificacion de correo antes de abrir la sesion.
     public LoginClientResponseDTO loginClient(String email, String password) {
         validateCredentials(email, password);
 
@@ -254,6 +262,7 @@ public class ClientService {
             @CacheEvict(value = CacheConstants.PAYMENT_CARDS, key = "#authenticatedClientId"),
             @CacheEvict(value = CacheConstants.CLIENT_RESPONSE, key = "#authenticatedClientId")
     })
+    // Agregamos una tarjeta simulada a la cuenta autenticada.
     public PaymentCardResponseDTO addPaymentCard(PaymentCardRequestDTO requestDTO, Long authenticatedClientId) {
         validateAuthenticatedClient(authenticatedClientId);
 
@@ -281,6 +290,7 @@ public class ClientService {
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.PAYMENT_CARDS, key = "#authenticatedClientId", sync = true)
+    // Listamos solo las tarjetas de la cuenta autenticada.
     public List<PaymentCardResponseDTO> getPaymentCards(Long authenticatedClientId) {
         validateAuthenticatedClient(authenticatedClientId);
 
@@ -294,6 +304,7 @@ public class ClientService {
             @CacheEvict(value = CacheConstants.PAYMENT_CARDS, key = "#authenticatedClientId"),
             @CacheEvict(value = CacheConstants.CLIENT_RESPONSE, key = "#authenticatedClientId")
     })
+    // Activamos o desactivamos una tarjeta solo si pertenece al cliente.
     public PaymentCardResponseDTO updatePaymentCardStatus(Long cardId, boolean active, Long authenticatedClientId) {
         validateAuthenticatedClient(authenticatedClientId);
 

@@ -72,16 +72,19 @@ public class HybridProductSearchEngine implements ProductSearchEngine {
     }
 
     @Override
+    // Avisamos si la rama semantica esta disponible.
     public boolean semanticAvailable() {
         return vectorStoreStatus.semanticEnabled();
     }
 
     @Override
+    // Combinamos candidatos de texto y vectores; cargamos las tarjetas despues de ordenarlos.
     public List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit) {
         return search(query, adminIds, limit, "ALL", null);
     }
 
     @Override
+    // Combinamos candidatos de texto y vectores; cargamos las tarjetas despues de ordenarlos.
     public List<ProductSearchHitDTO> search(String query, Collection<Long> adminIds, int limit,
                                              String productType, String category) {
         if (adminIds != null && adminIds.isEmpty()) {

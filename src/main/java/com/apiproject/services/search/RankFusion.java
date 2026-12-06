@@ -25,6 +25,7 @@ public final class RankFusion {
     public static final String TEXT = "TEXT";
     public static final String BOTH = "BOTH";
 
+    // Conservamos el producto, su puntaje combinado y las ramas que lo encontraron.
     public record Fused(Key key, double score, String matchedBy) {
     }
 

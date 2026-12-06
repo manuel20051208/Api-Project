@@ -27,6 +27,7 @@ public class EmailPreferencesService {
     private final JdbcTemplate jdbc;
 
     @Transactional(readOnly = true)
+    // Leemos las preferencias; sin fila guardada asumimos que todos los correos estan activos.
     public EmailPreferencesDTO get(String accountType, Long accountId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT purchases, coupons, cancellations, hires FROM email_preferences WHERE account_type=? AND account_id=?",
@@ -52,6 +53,7 @@ public class EmailPreferencesService {
         boolean coupons = admin || pick(request.coupons(), current.coupons());
         boolean cancellations = admin || pick(request.cancellations(), current.cancellations());
         boolean hires = pick(request.hires(), current.hires());
+        // El UPSERT deja una fila por cuenta y guarda cambios sin consultar antes si ya existia.
         jdbc.update("""
                 INSERT INTO email_preferences (account_type, account_id, purchases, coupons, cancellations, hires, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)

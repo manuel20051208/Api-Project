@@ -26,10 +26,12 @@ public class ProductSearchService {
 
     private final ProductSearchEngine engine;
 
+    // Normalizamos la consulta y devolvemos resultados con el modo de busqueda usado.
     public ProductSearchResponseDTO search(String q, Integer limit) {
         return search(q, limit, null, null);
     }
 
+    // Normalizamos la consulta y devolvemos resultados con el modo de busqueda usado.
     public ProductSearchResponseDTO search(String q, Integer limit, String productType, String category) {
         String query = normalizeQuery(q);
         int max = limit != null ? limit : DEFAULT_LIMIT;
@@ -41,6 +43,7 @@ public class ProductSearchService {
                 engine.search(query, null, max, normalizeProductType(productType), normalizeCategory(category)));
     }
 
+    // Indicamos al cliente si puede usar la busqueda por significado.
     public boolean semanticAvailable() {
         return engine.semanticAvailable();
     }
@@ -55,6 +58,7 @@ public class ProductSearchService {
         return query;
     }
 
+    // Validamos el tipo de producto para aplicar el filtro esperado.
     public static String normalizeProductType(String value) {
         String type = value == null ? "ALL" : value.trim().toUpperCase(Locale.ROOT);
         if (!Set.of("ALL", "NEW", "SECOND_HAND").contains(type)) {
@@ -63,6 +67,7 @@ public class ProductSearchService {
         return type;
     }
 
+    // Limpiamos la categoria antes de filtrar resultados.
     public static String normalizeCategory(String value) {
         if (value == null) return null;
         String category = value.trim();

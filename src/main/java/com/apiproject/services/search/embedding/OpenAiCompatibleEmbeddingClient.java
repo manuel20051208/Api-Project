@@ -97,21 +97,25 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
     }
 
     @Override
+    // Revisamos si hay proveedor configurado antes de intentar una llamada.
     public boolean isEnabled() {
         return enabled;
     }
 
     @Override
+    // Devolvemos el modelo configurado para identificar los vectores guardados.
     public String model() {
         return model;
     }
 
     @Override
+    // Devolvemos la dimension esperada para validar la respuesta del proveedor.
     public int dimensions() {
         return dimensions;
     }
 
     @Override
+    // Enviamos textos por lotes y conservamos el orden de sus vectores.
     public List<float[]> embedDocuments(List<String> texts) {
         List<float[]> out = new ArrayList<>(texts.size());
         for (int from = 0; from < texts.size(); from += batchSize) {
@@ -124,6 +128,7 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
     }
 
     @Override
+    // Convertimos la consulta en un vector para compararla con el indice.
     public float[] embedQuery(String text) {
         return call(List.of(queryPrefix + text)).getFirst();
     }
@@ -196,9 +201,11 @@ public class OpenAiCompatibleEmbeddingClient implements EmbeddingClient {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    // Mandamos al proveedor los textos y el tamaño de vector configurado.
     record EmbeddingRequest(String model, List<String> input, Integer dimensions, String encoding_format) {
     }
 
+    // Leemos la lista de vectores que devuelve el proveedor.
     record EmbeddingResponse(List<EmbeddingData> data) {
     }
 

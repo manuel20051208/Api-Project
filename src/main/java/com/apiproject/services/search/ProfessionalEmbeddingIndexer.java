@@ -32,6 +32,7 @@ public class ProfessionalEmbeddingIndexer {
     @Value("${app.search.backfill-max-per-run:500}")
     private int maxPerRun;
 
+    // Actualizamos el vector solo si cambio el contenido del perfil.
     public boolean reindex(Long profileId) {
         if (!status.semanticEnabled()) return false;
         IndexSource source = searchRepository.indexSource(profileId);
@@ -68,6 +69,7 @@ public class ProfessionalEmbeddingIndexer {
 
     @Scheduled(initialDelayString = "${app.search.backfill-initial-delay-ms:60000}",
             fixedDelayString = "${app.search.backfill-interval-ms:600000}")
+    // Rellenamos vectores pendientes para perfiles que deben aparecer en la busqueda.
     public void backfill() {
         status.refresh();
         if (!status.semanticEnabled()) return;

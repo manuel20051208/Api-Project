@@ -30,6 +30,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 @RequiredArgsConstructor
+// Llevamos una contratacion desde la solicitud hasta el cierre y avisamos a las dos partes cuando cambia.
 public class ServiceHireService {
     private final ServiceHireRepository hires;
     private final ServiceHireReviewRepository reviews;
@@ -41,6 +42,7 @@ public class ServiceHireService {
     private final ApplicationEventPublisher events;
 
     @Transactional
+    // Validamos el servicio y el cupon, limitamos solicitudes pendientes y guardamos la contratacion.
     public HireDTO create(Long clientId, Long profileId, HireRequestDTO request) {
         ProfessionalProfile profile = profiles.findByIdAndActiveTrue(profileId)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Profesional no encontrado"));
@@ -82,6 +84,7 @@ public class ServiceHireService {
     }
 
     @Transactional(readOnly = true)
+    // Paginamos las solicitudes hechas por el cliente.
     public Page<HireDTO> madeBy(Long clientId, String status, Pageable pageable) {
         HireStatus filter = status(status);
         return (filter == null ? hires.findByClientIdOrderByCreatedAtDesc(clientId, pageable)
@@ -106,6 +109,7 @@ public class ServiceHireService {
     }
 
     @Transactional
+    // Aceptamos o rechazamos una solicitud pendiente con bloqueo para evitar decisiones dobles.
     public HireDTO decide(Long adminId, Long id, HireStatus target, HireDecisionDTO request) {
         ServiceHire hire = locked(id);
         requireProfessional(hire, adminId);
@@ -139,6 +143,7 @@ public class ServiceHireService {
     }
 
     @Transactional
+    // Cancelamos una solicitud abierta y devolvemos el uso del cupon si lo tenia.
     public HireDTO cancel(Party party, Long id, HireDecisionDTO request) {
         ServiceHire hire = locked(id);
         boolean professional = requireParty(hire, party);
@@ -178,6 +183,7 @@ public class ServiceHireService {
     }
 
     @Transactional(readOnly = true)
+    // Listamos las resenas verificadas del perfil con paginacion.
     public Page<HireReviewDTO> reviews(Long profileId, Pageable pageable) {
         profiles.findByIdAndActiveTrue(profileId).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Profesional no encontrado"));
         return reviews.findByProfileIdOrderByCreatedAtDesc(profileId, pageable).map(this::reviewDto);
@@ -227,6 +233,7 @@ public class ServiceHireService {
     }
 
     private HireDTO dto(ServiceHire h) {
+        // Juntamos nombres, servicio y cupon en una consulta para armar la respuesta de la contratacion.
         Map<String, Object> names = jdbc.queryForMap("""
                 SELECT COALESCE(p.display_name, u.business_name, u.full_name) AS professional_name,
                        u.profile_photo_url AS professional_photo, c.full_name AS client_name,

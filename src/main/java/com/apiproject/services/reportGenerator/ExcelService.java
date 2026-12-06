@@ -12,12 +12,14 @@ import java.io.IOException;
 import java.util.List;
 
 @Component
+// Armamos el reporte de ventas en Excel con los datos ya calculados para el rango solicitado.
 public class ExcelService implements ReportService {
 
     private static final String[] HEADERS = {"ID Usuario", "Cliente", "Producto", "Cantidad",
             "Total Calculado", "Estado", "Fecha", "Monto Actual", "Tipo"};
 
     @Override
+    // Escribimos el archivo con las filas del reporte y sus totales.
     public byte[] export(List<ReportDashboardProjection> data) throws IOException {
         try (Workbook workbook = new XSSFWorkbook();
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {

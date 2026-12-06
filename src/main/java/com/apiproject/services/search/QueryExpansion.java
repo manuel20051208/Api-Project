@@ -34,6 +34,7 @@ public final class QueryExpansion {
         return result;
     }
 
+    // Normalizamos el texto para comparar sinonimos sin depender de mayusculas o tildes.
     public static String normalize(String value) {
         return Normalizer.normalize(value.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "");

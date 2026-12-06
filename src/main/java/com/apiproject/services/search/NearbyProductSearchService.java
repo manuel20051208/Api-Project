@@ -38,12 +38,14 @@ public class NearbyProductSearchService {
     private final StoreLocatorRepository storeLocatorRepository;
 
     @Transactional(readOnly = true)
+    // Buscamos coincidencias en tiendas dentro del radio y ajustamos el orden por distancia.
     public List<NearbyProductStoreDTO> search(String q, Double lat, Double lng, Double radiusKm,
                                                Integer limit, Integer productsPerStore) {
         return search(q, lat, lng, radiusKm, limit, productsPerStore, null, null);
     }
 
     @Transactional(readOnly = true)
+    // Buscamos coincidencias en tiendas dentro del radio y ajustamos el orden por distancia.
     public List<NearbyProductStoreDTO> search(String q, Double lat, Double lng, Double radiusKm,
                                                Integer limit, Integer productsPerStore,
                                                String productType, String category) {

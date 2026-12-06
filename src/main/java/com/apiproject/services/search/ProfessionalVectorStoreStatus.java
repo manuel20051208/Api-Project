@@ -16,15 +16,18 @@ public class ProfessionalVectorStoreStatus {
     private final EmbeddingClient embeddingClient;
     private volatile Boolean tableExists;
 
+    // Activamos la rama semantica solo con proveedor y tabla disponibles.
     public boolean semanticEnabled() {
         return embeddingClient.isEnabled() && tableExists();
     }
 
+    // Comprobamos si la migracion de vectores ya esta aplicada.
     public boolean tableExists() {
         Boolean cached = tableExists;
         return cached == null ? refresh() : cached;
     }
 
+    // Volvemos a consultar el estado de la tabla despues de cambios en la BD.
     public boolean refresh() {
         try {
             tableExists = repository.tableExists();

@@ -74,6 +74,7 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
+    // Traemos las conversaciones de quien llama con paginacion.
     public List<ChatConversationDTO> inbox(Party me, int page, int size) {
         int limit = clamp(size);
         return conversations.findInbox(me.role(), me.id(), limit, Math.max(page, 0) * limit).stream()
@@ -81,6 +82,7 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
+    // Mostramos el detalle solo si la cuenta pertenece a esta conversacion.
     public ChatConversationDTO get(Party me, Long conversationId) {
         owned(me, conversationId);
         return row(conversationId, me);
@@ -97,6 +99,7 @@ public class ChatService {
     }
 
     @Transactional
+    // Guardamos el mensaje y publicamos el evento para entregarlo despues del commit.
     public ChatMessageDTO send(Party me, Long conversationId, String body) {
         return append(owned(me, conversationId), me, body);
     }
@@ -122,6 +125,7 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
+    // Contamos los mensajes pendientes de la bandeja actual.
     public long unreadCount(Party me) {
         return messages.countUnread(me.role(), me.id());
     }

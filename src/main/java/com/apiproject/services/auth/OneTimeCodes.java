@@ -26,6 +26,7 @@ public final class OneTimeCodes {
     private OneTimeCodes() {
     }
 
+    // Generamos seis digitos, incluidos los ceros iniciales, para que se puedan copiar del correo.
     public static String newCode() {
         return String.format("%06d", RANDOM.nextInt(1_000_000));
     }
@@ -39,6 +40,7 @@ public final class OneTimeCodes {
         return digits.matches("\\d{" + LENGTH + "}") ? digits : null;
     }
 
+    // Atamos el hash a la cuenta para que un mismo codigo no sirva en otra.
     public static String hash(String accountType, Long userId, String code) {
         return OpaqueTokens.sha256(accountType + ":" + userId + ":" + code);
     }

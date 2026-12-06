@@ -25,6 +25,7 @@ public class AccessTokenDenylistService {
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.REVOKED_ACCESS_TOKENS, key = "#jti")
+    // Consultamos si el access token ya fue revocado antes de aceptar otra peticion.
     public boolean isRevoked(String jti) {
         return revokedAccessTokenRepository.existsById(jti);
     }

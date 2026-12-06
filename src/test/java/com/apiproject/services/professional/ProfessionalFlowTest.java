@@ -10,10 +10,11 @@ import com.apiproject.services.professional.ServiceHireService.Party;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cache.CacheManager;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -253,7 +254,7 @@ class ProfessionalFlowTest {
         assertEquals(403, mvc.perform(post("/api/hires/" + hire + "/accept").header("Authorization", "Bearer " + clientToken)).andReturn().getResponse().getStatus());
     }
 
-    private void conflict(org.junit.jupiter.api.function.Executable action) { assertEquals(409, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
-    private void notFound(org.junit.jupiter.api.function.Executable action) { assertEquals(404, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
-    private void badRequest(org.junit.jupiter.api.function.Executable action) { assertEquals(400, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
+    private void conflict(Executable action) { assertEquals(409, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
+    private void notFound(Executable action) { assertEquals(404, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
+    private void badRequest(Executable action) { assertEquals(400, assertThrows(ResponseStatusException.class, action).getStatusCode().value()); }
 }

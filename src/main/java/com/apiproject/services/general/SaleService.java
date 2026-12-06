@@ -1,14 +1,15 @@
 package com.apiproject.services.general;
 
 import com.apiproject.DTOs.General.*;
-import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.Cupon;
 import com.apiproject.entities.admin.CuponUsedByClients;
+import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.entities.general.Product;
 import com.apiproject.entities.general.Sale;
 import com.apiproject.entities.general.SalesItem;
 import com.apiproject.enums.Status;
+import com.apiproject.events.PurchaseCompletedEvent;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.CuponRepository;
 import com.apiproject.repositories.client.ClientRepository;
@@ -18,9 +19,7 @@ import com.apiproject.repositories.general.SaleItemRepository;
 import com.apiproject.repositories.general.SaleRepository;
 import com.apiproject.services.admin.CuponService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -41,22 +40,14 @@ public class SaleService {
     private final ProductRepository productRepository;
     private final ClientRepository clientRepository;
     private final PaymentCardRepository paymentCardRepository;
-    private final CacheManager cacheManager;
     private final SaleRepository saleRepository;
     private final CuponService cuponService;
     private final CuponRepository cuponRepository;
     private final ProductService productService;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final SalesCacheInvalidator salesCacheInvalidator;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALES, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_PRODUCTS, allEntries = true)
-    })
     public PurchaseResponseDTO purchase(PurchaseRequestDTO requestDTO, Long authenticatedClientId) {
         // Validamos el cuerpo del request de la venta
         validatePurchaseRequest(requestDTO);
@@ -93,7 +84,6 @@ public class SaleService {
         LocalDateTime now = LocalDateTime.now();
         BigDecimal totalAmount = BigDecimal.ZERO;
         List<SaleDraft> saleDrafts = new ArrayList<>(requestedQuantities.size());
-        Set<Long> affectedAdminIds = new LinkedHashSet<>();
 
         // Valida y descuenta el stock; arma un borrador de venta por producto/admin.
         for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
@@ -106,7 +96,6 @@ public class SaleService {
             BigDecimal subtotal = unitPrice(product).multiply(BigDecimal.valueOf(quantity));
 
             totalAmount = totalAmount.add(subtotal);
-            affectedAdminIds.add(product.getUserAdmin().getId());
             saleDrafts.add(new SaleDraft(product, quantity, subtotal, product.getUserAdmin().getId()));
         }
 
@@ -173,9 +162,9 @@ public class SaleService {
                 .map(this::toPurchaseItemResponse)
                 .toList();
 
-        // Limpia las caches de cada admin afectado al final de la compra.
-        affectedAdminIds.forEach(this::evictAdminCaches);
-        // Refresca las caches de producto: el stock cambió con la compra.
+        // Caches de ventas y de producto: se limpian/refrescan tras el commit (no antes), para que una
+        // lectura concurrente no vuelva a cachear los datos sin esta compra.
+        salesCacheInvalidator.clearSalesCachesAfterCommit();
         productService.refreshCachesAfterStockChange(productsById.values());
 
         // Devuelve todos los ids de ventas creadas para que el front conozca las ventas internas.
@@ -188,14 +177,14 @@ public class SaleService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Notificaciones (venta nueva, stock bajo, cliente nuevo): se crean solo si esta compra hace commit.
-        List<com.apiproject.events.PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
+        List<PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
         for (int i = 0; i < saleDrafts.size(); i++) {
             SaleDraft draft = saleDrafts.get(i);
-            soldLines.add(new com.apiproject.events.PurchaseCompletedEvent.Line(
+            soldLines.add(new PurchaseCompletedEvent.Line(
                     draft.adminId(), draft.product().getId(), draft.product().getName(),
                     draft.quantity(), draft.product().getStock(), sales.get(i).getTotalAmount()));
         }
-        eventPublisher.publishEvent(new com.apiproject.events.PurchaseCompletedEvent(
+        eventPublisher.publishEvent(new PurchaseCompletedEvent(
                 client.getId(), client.getFullName(), false, now, soldLines));
 
         // Retornamos la venta
@@ -212,7 +201,7 @@ public class SaleService {
                 responseItems);
     }
 
-    private com.apiproject.entities.admin.UserAdmin productOwner(SaleDraft draft) {
+    private UserAdmin productOwner(SaleDraft draft) {
         return draft.product().getUserAdmin();
     }
 
@@ -223,36 +212,6 @@ public class SaleService {
         BigDecimal discount = subtotal.multiply(coupon.discountPercent())
                 .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         return subtotal.subtract(discount).setScale(2, RoundingMode.HALF_UP);
-    }
-
-    /**
-     * Método de refrescar cache si hay datos ya guardados en esa
-     * cache para traer datos nuevos a la memoria
-     */
-    private void evictAdminCaches(Long adminId) {
-        if (adminId == null) return;
-        // DASHBOARD usa key userId-from-to (rango de fechas): se limpia completa
-        clearIfPresent(CacheConstants.DASHBOARD);
-        evictIfPresent(CacheConstants.DASHBOARD_CLIENTS, adminId);
-        // SALES ahora usa keys con prefijo y paginación ('sales-'/'dashboard-' + userId + page + size),
-        // por eso se limpia la cache completa y no una key puntual.
-        clearIfPresent(CacheConstants.SALES);
-        evictIfPresent(CacheConstants.CLIENTS, adminId);
-    }
-
-    private void clearIfPresent(String cacheName) {
-        var cache = cacheManager.getCache(cacheName);
-        if (cache != null) {
-            cache.clear();
-        }
-    }
-
-    // Evict caché si ya hay datos almacenados en el cache
-    private void evictIfPresent(String cacheName, Long key) {
-        var cache = cacheManager.getCache(cacheName);
-        if (cache != null) {
-            cache.evict(key);
-        }
     }
 
     // Validamos lo que se trajo del request al front end

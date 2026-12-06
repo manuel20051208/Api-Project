@@ -2,12 +2,14 @@ package com.apiproject.services;
 
 import com.apiproject.DTOs.Admin.UpdateAdminRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
+import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.enums.ColorTypes;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.security.JwtService;
 import com.apiproject.services.admin.UserService;
+import com.apiproject.services.auth.RefreshTokenService;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import org.junit.jupiter.api.Test;
@@ -17,9 +19,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.Cache;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.Map;
@@ -51,7 +53,7 @@ class UserServiceTest {
     private Cache cache;
 
     @Mock
-    private com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService userService;
@@ -201,9 +203,9 @@ class UserServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
 
         UserResponseDTO r = userService.modifyData(1L,
-                new UpdateAdminRequestDTO(null, null, null, "", com.apiproject.enums.ColorTypes.AZUL));
+                new UpdateAdminRequestDTO(null, null, null, "", ColorTypes.AZUL));
 
-        assertEquals(com.apiproject.enums.ColorTypes.AZUL, r.colorTypes());
+        assertEquals(ColorTypes.AZUL, r.colorTypes());
         assertEquals("", r.businessName());
         verify(userRepository).save(admin);
     }
@@ -241,7 +243,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("nueva-clave", "HASH")).thenReturn(false);
         when(passwordEncoder.encode("nueva-clave")).thenReturn("NEW_HASH");
 
-        userService.changePassword(7L, new com.apiproject.DTOs.Auth.ChangePasswordRequestDTO("vieja-clave", "nueva-clave"));
+        userService.changePassword(7L, new ChangePasswordRequestDTO("vieja-clave", "nueva-clave"));
 
         verify(userRepository).updatePasswordById(7L, "NEW_HASH");
         verify(refreshTokenService).revokeAll(7L, "ADMIN");
@@ -254,7 +256,7 @@ class UserServiceTest {
         when(passwordEncoder.matches("otra-clave", "HASH")).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () -> userService.changePassword(7L,
-                new com.apiproject.DTOs.Auth.ChangePasswordRequestDTO("otra-clave", "nueva-clave")));
+                new ChangePasswordRequestDTO("otra-clave", "nueva-clave")));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(userRepository, never()).updatePasswordById(any(), any());

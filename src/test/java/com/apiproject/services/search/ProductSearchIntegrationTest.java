@@ -13,13 +13,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -137,7 +141,7 @@ class ProductSearchIntegrationTest {
 
     private static Set<Long> ids(List<ProductSearchHitDTO> hits, String type) {
         return hits.stream().filter(h -> h.productType().equals(type)).map(ProductSearchHitDTO::productId)
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
     }
 
     @Test
@@ -201,7 +205,7 @@ class ProductSearchIntegrationTest {
                 .andReturn().getResponse().getStatus());
         assertEquals(200, mvc.perform(get("/api/search/products").param("q", "zapatillas"))
                 .andReturn().getResponse().getStatus());
-        int reindexSinSesion = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/search/reindex"))
+        int reindexSinSesion = mvc.perform(MockMvcRequestBuilders.post("/api/search/reindex"))
                 .andReturn().getResponse().getStatus();
         assertTrue(reindexSinSesion == 401 || reindexSinSesion == 403, "reindex es solo ADMIN: " + reindexSinSesion);
 
@@ -221,10 +225,10 @@ class ProductSearchIntegrationTest {
         String body = mvc.perform(get("/api/search/nearby").param("q", "zapatillas")
                         .param("lat", "10.9800").param("lng", "-74.7889").param("radiusKm", "10"))
                 .andReturn().getResponse().getContentAsString();
-        tools.jackson.databind.JsonNode stores = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body);
+        JsonNode stores = JsonMapper.builder().build().readTree(body);
 
         assertTrue(stores.isArray() && stores.size() >= 2, body);
-        tools.jackson.databind.JsonNode first = stores.get(0);
+        JsonNode first = stores.get(0);
         assertEquals(adminId, first.get("adminId").asLong(), "la mas cercana con coincidencias gana");
         assertEquals("3001112233", first.get("phone").asString());
         assertTrue(first.get("matchedProducts").size() >= 1);
@@ -248,9 +252,9 @@ class ProductSearchIntegrationTest {
                 .param("lat", "10.9800").param("lng", "-74.7889")
                 .param("productType", "NEW").param("category", "calzado")
                 .param("productsPerStore", "1")).andReturn().getResponse().getContentAsString();
-        tools.jackson.databind.JsonNode stores = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body);
+        JsonNode stores = JsonMapper.builder().build().readTree(body);
         assertTrue(stores.size() >= 1, body);
-        tools.jackson.databind.JsonNode first = stores.get(0);
+        JsonNode first = stores.get(0);
         assertEquals(1, first.get("matchedProducts").size());
         assertTrue(first.get("totalMatches").asInt() >= 3, body);
         assertEquals("Calzado", first.get("matchedCategories").get(0).asString());

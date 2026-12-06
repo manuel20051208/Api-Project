@@ -4,6 +4,7 @@ import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
 import com.apiproject.DTOs.Client.UpdateClientRequestDTO;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.repositories.client.ClientRepository;
+import com.apiproject.services.auth.RefreshTokenService;
 import com.apiproject.services.client.ClientService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,7 +30,7 @@ class ClientServiceAccountTest {
 
     @Mock private ClientRepository clientRepository;
     @Mock private PasswordEncoder passwordEncoder;
-    @Mock private com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    @Mock private RefreshTokenService refreshTokenService;
 
     @InjectMocks private ClientService clientService;
 

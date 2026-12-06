@@ -2,11 +2,12 @@ package com.apiproject.services.search;
 
 import com.apiproject.DTOs.Professional.NearbyProfessionalDTO;
 import com.apiproject.DTOs.Professional.NearbyProfessionalSearchResponseDTO;
+import com.apiproject.DTOs.Professional.ProfessionalOfferingDTO;
 import com.apiproject.repositories.search.ProductSearchRepository.Key;
 import com.apiproject.repositories.search.ProfessionalEmbeddingRepository;
-import com.apiproject.repositories.search.ProfessionalSearchRepository;
 import com.apiproject.repositories.search.ProfessionalSearchRepository.Candidate;
 import com.apiproject.repositories.search.ProfessionalSearchRepository.Trust;
+import com.apiproject.repositories.search.ProfessionalSearchRepository;
 import com.apiproject.services.general.StoreLocatorService;
 import com.apiproject.services.professional.TrustMath;
 import com.apiproject.services.search.embedding.EmbeddingClient;
@@ -120,7 +121,7 @@ public class NearbyProfessionalSearchService {
         }
         Map<Long, Candidate> byId = new HashMap<>();
         eligible.forEach(c -> byId.put(c.id(), c));
-        Map<Long, List<com.apiproject.DTOs.Professional.ProfessionalOfferingDTO>> offerings =
+        Map<Long, List<ProfessionalOfferingDTO>> offerings =
                 searchRepository.offerings(fused.stream().map(f -> f.key().productId()).toList());
         List<Ranked> ranked = new ArrayList<>();
         for (RankFusion.Fused match : fused) {

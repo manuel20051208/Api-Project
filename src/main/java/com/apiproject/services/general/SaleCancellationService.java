@@ -1,11 +1,7 @@
 package com.apiproject.services.general;
 
-import com.apiproject.events.AppEvents;
-import org.springframework.context.ApplicationEventPublisher;
-
 import com.apiproject.DTOs.General.CancelSaleRequestDTO;
 import com.apiproject.DTOs.General.CancelSaleResponseDTO;
-import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.general.Product;
 import com.apiproject.entities.general.Sale;
 import com.apiproject.entities.general.SalesItem;
@@ -14,6 +10,7 @@ import com.apiproject.entities.general.ShSale;
 import com.apiproject.entities.general.ShSalesItem;
 import com.apiproject.enums.SaleStatus;
 import com.apiproject.enums.Status;
+import com.apiproject.events.AppEvents;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.general.ProductRepository;
 import com.apiproject.repositories.general.SaleItemRepository;
@@ -25,8 +22,7 @@ import com.apiproject.security.AuthenticatedUser;
 import com.apiproject.services.admin.CuponService;
 import com.apiproject.services.admin.SecondHandCuponService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -66,20 +62,11 @@ public class SaleCancellationService {
     private final SecondHandProductRepository secondHandProductRepository;
     private final SecondHandCuponService secondHandCuponService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SalesCacheInvalidator salesCacheInvalidator;
 
     // ================= Ventas normales =================
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALES, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_PRODUCTS, allEntries = true)
-    })
     public CancelSaleResponseDTO cancelSale(Long saleId, CancelSaleRequestDTO request, AuthenticatedUser user) {
         // FOR UPDATE: dos cancelaciones simultaneas de la misma venta se serializan.
         Sale sale = saleRepository.findByIdForUpdate(saleId)
@@ -126,6 +113,8 @@ public class SaleCancellationService {
         // El stock cambio: refresca las caches de producto igual que la compra.
         productService.refreshCachesAfterStockChange(products.values());
 
+        salesCacheInvalidator.clearSalesCachesAfterCommit();
+
         eventPublisher.publishEvent(new AppEvents.SaleCancelled(sale.getId(), false,
                 sale.getUserAdmin() == null ? null : sale.getUserAdmin().getId(),
                 sale.getUserClient() == null ? null : sale.getUserClient().getId(),
@@ -138,16 +127,6 @@ public class SaleCancellationService {
     // ================= Ventas segunda mano =================
 
     @Transactional
-    @Caching(evict = {
-            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALES, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_PRODUCTS, allEntries = true)
-    })
     public CancelSaleResponseDTO cancelShSale(Long saleId, CancelSaleRequestDTO request, AuthenticatedUser user) {
         ShSale sale = shSaleRepository.findByIdForUpdate(saleId)
                 .orElseThrow(() -> new ResourceNotFoundException("Second hand sale not found: " + saleId));
@@ -187,6 +166,8 @@ public class SaleCancellationService {
         if (allCancelled && sale.getCupon() != null) {
             secondHandCuponService.restoreUsage(sale.getCupon().getId(), sale.getId());
         }
+
+        salesCacheInvalidator.clearSalesCachesAfterCommit();
 
         eventPublisher.publishEvent(new AppEvents.SaleCancelled(sale.getId(), true,
                 sale.getUserAdmin() == null ? null : sale.getUserAdmin().getId(),

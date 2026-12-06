@@ -3,9 +3,12 @@ package com.apiproject.services.general;
 import com.apiproject.DTOs.Admin.UserAdminDTO;
 import com.apiproject.DTOs.General.ProductRequestDTO;
 import com.apiproject.DTOs.General.ProductResponseDTO;
+import com.apiproject.DTOs.Search.ProductSearchHitDTO;
+import com.apiproject.config.AfterCommit;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.general.Product;
+import com.apiproject.events.ProductContentChangedEvent;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.repositories.general.ProductRepository;
@@ -16,12 +19,19 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +50,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final CacheManager cacheManager;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional(readOnly = true)
     @Cacheable(value = CacheConstants.PRODUCTS_BY_ADMIN, key = "#adminId", sync = true)
@@ -68,14 +78,14 @@ public class ProductService {
 
     /** Catalogo por categoria paginado en la BD: pagina de ids y luego sus imagenes (sin JOIN FETCH paginado). */
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<ProductResponseDTO> findPageByCategory(
-            String category, org.springframework.data.domain.Pageable pageable) {
-        org.springframework.data.domain.Page<Long> ids = productRepository.findActiveIdsByCategory(category, pageable);
+    public Page<ProductResponseDTO> findPageByCategory(
+            String category, Pageable pageable) {
+        Page<Long> ids = productRepository.findActiveIdsByCategory(category, pageable);
         if (ids.isEmpty()) {
             return ids.map(id -> null);
         }
-        java.util.Map<Long, Product> byId = productRepository.findAllWithImagesByIdIn(ids.getContent()).stream()
-                .collect(java.util.stream.Collectors.toMap(Product::getId, java.util.function.Function.identity()));
+        Map<Long, Product> byId = productRepository.findAllWithImagesByIdIn(ids.getContent()).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
         return ids.map(id -> ProductResponseDTO.fromEntity(byId.get(id)));
     }
 
@@ -192,8 +202,8 @@ public class ProductService {
 
     /** Recalcular su embedding de busqueda despues del commit (ver ProductEmbeddingListener). */
     private void publishContentChanged(Long productId) {
-        eventPublisher.publishEvent(new com.apiproject.events.ProductContentChangedEvent(
-                com.apiproject.DTOs.Search.ProductSearchHitDTO.NEW, productId));
+        eventPublisher.publishEvent(new ProductContentChangedEvent(
+                ProductSearchHitDTO.NEW, productId));
     }
 
     public Product findUser(Long id, Long adminId) {
@@ -208,7 +218,7 @@ public class ProductService {
     private void validateOwner(Product product, Long adminId) {
         Long ownerId = product.getUserAdmin() != null ? product.getUserAdmin().getId() : null;
         if (ownerId == null || !ownerId.equals(adminId)) {
-            throw new org.springframework.web.server.ResponseStatusException(
+            throw new ResponseStatusException(
                     FORBIDDEN,
                     "No puedes modificar productos de otro usuario admin");
         }
@@ -224,34 +234,33 @@ public class ProductService {
      * recarguen desde la base de datos y no queden datos fantasmas.
      */
     /** Precio > 0 con 2 decimales (HALF_UP). Si es obligatorio y viene null responde 400. */
-    private static java.math.BigDecimal normalizePrice(java.math.BigDecimal price, boolean required) {
+    private static BigDecimal normalizePrice(BigDecimal price, boolean required) {
         if (price == null) {
             if (required) {
-                throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.BAD_REQUEST, "price es obligatorio");
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "price es obligatorio");
             }
             return null;
         }
         if (price.signum() <= 0) {
-            throw new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.BAD_REQUEST, "price debe ser mayor a cero");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "price debe ser mayor a cero");
         }
-        return price.setScale(2, java.math.RoundingMode.HALF_UP);
+        return price.setScale(2, RoundingMode.HALF_UP);
     }
 
     public void refreshCachesAfterStockChange(Collection<Product> products) {
         if (products == null || products.isEmpty()) {return;}
 
-        Cache byId = cacheManager.getCache(CacheConstants.PRODUCT_BY_ID);
-        Cache byName = cacheManager.getCache(CacheConstants.PRODUCT_BY_NAME);
-
+        // Los DTOs y las keys se arman YA (dentro de la transaccion, con la entidad cargada);
+        // la cache se toca solo tras el commit para que una lectura concurrente no re-cachee el stock viejo.
+        Map<Long, List<ProductResponseDTO>> freshById = new LinkedHashMap<>();
+        Set<String> names = new LinkedHashSet<>();
         for (Product product : products) {
             if (product == null || product.getId() == null) {continue;}
-            if (byId != null) {
-                byId.put(product.getId(), List.of(ProductResponseDTO.fromEntity(product)));
-            }
-            if (byName != null && product.getName() != null) {
-                byName.evict(product.getName().toLowerCase());
+            freshById.put(product.getId(), List.of(ProductResponseDTO.fromEntity(product)));
+            if (product.getName() != null) {
+                names.add(product.getName().toLowerCase());
             }
         }
 
@@ -262,7 +271,17 @@ public class ProductService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
 
-        evictCollectionCaches(adminIds);
+        AfterCommit.run(() -> {
+            Cache byId = cacheManager.getCache(CacheConstants.PRODUCT_BY_ID);
+            Cache byName = cacheManager.getCache(CacheConstants.PRODUCT_BY_NAME);
+            if (byId != null) {
+                freshById.forEach(byId::put);
+            }
+            if (byName != null) {
+                names.forEach(byName::evict);
+            }
+            evictCollectionCaches(adminIds);
+        });
     }
 
     /** Invalida las caches de producto cuando cambian sus imágenes (subida o borrado). */

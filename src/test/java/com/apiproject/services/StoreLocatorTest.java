@@ -3,15 +3,18 @@ package com.apiproject.services;
 import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
 import com.apiproject.DTOs.General.NearbyStoreDTO;
+import com.apiproject.repositories.general.ProductRepository;
 import com.apiproject.security.JwtService;
 import com.apiproject.services.admin.UserService;
 import com.apiproject.services.general.StoreLocatorService;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -41,7 +44,7 @@ class StoreLocatorTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private StoreLocatorService storeLocatorService;
     @Autowired private UserService userService;
-    @Autowired private com.apiproject.repositories.general.ProductRepository productRepository;
+    @Autowired private ProductRepository productRepository;
     @Autowired private WebApplicationContext context;
     @Autowired @Qualifier("springSecurityFilterChain") private Filter springSecurityFilterChain;
     @Autowired private JwtService jwtService;
@@ -77,9 +80,9 @@ class StoreLocatorTest {
         assertEquals(List.of(storeB), storeLocatorService.findNearby(LAT, LNG, null, null).stream()
                 .map(NearbyStoreDTO::adminId).toList());
         Long p1 = jdbc.queryForObject("SELECT id FROM products WHERE id_users = ? AND name = 'P1'", Long.class, storeA);
-        assertFalse(productRepository.findActiveProductIds(org.springframework.data.domain.Pageable.unpaged()).getContent().contains(p1));
+        assertFalse(productRepository.findActiveProductIds(Pageable.unpaged()).getContent().contains(p1));
         jdbc.update("UPDATE users SET store_enabled = TRUE WHERE id = ?", storeA);
-        assertTrue(productRepository.findActiveProductIds(org.springframework.data.domain.Pageable.unpaged()).getContent().contains(p1));
+        assertTrue(productRepository.findActiveProductIds(Pageable.unpaged()).getContent().contains(p1));
     }
 
     @Test
@@ -152,7 +155,7 @@ class StoreLocatorTest {
                 .andReturn().getResponse().getStatus());
     }
 
-    private static void assertBadRequest(org.junit.jupiter.api.function.Executable call) {
+    private static void assertBadRequest(Executable call) {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, call);
         assertEquals(400, ex.getStatusCode().value());
     }

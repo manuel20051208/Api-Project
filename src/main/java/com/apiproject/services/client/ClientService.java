@@ -1,9 +1,5 @@
 package com.apiproject.services.client;
 
-import com.apiproject.services.auth.EmailVerificationService;
-
-import com.cloudinary.Cloudinary;
-import com.cloudinary.utils.ObjectUtils;
 import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
 import com.apiproject.DTOs.Auth.LoginClientResponseDTO;
 import com.apiproject.DTOs.Auth.RegisterClientRequestDTO;
@@ -19,6 +15,10 @@ import com.apiproject.repositories.client.ClientRepository;
 import com.apiproject.repositories.client.PaymentCardRepository;
 import com.apiproject.repositories.projection.ClientHistoryProjection;
 import com.apiproject.security.JwtService;
+import com.apiproject.services.auth.EmailVerificationService;
+import com.apiproject.services.auth.RefreshTokenService;
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
@@ -50,7 +50,7 @@ public class ClientService {
     private final PaymentCardRepository paymentCardRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    private final RefreshTokenService refreshTokenService;
     private final EmailVerificationService emailVerificationService;
     private final Cloudinary cloudinary;
 

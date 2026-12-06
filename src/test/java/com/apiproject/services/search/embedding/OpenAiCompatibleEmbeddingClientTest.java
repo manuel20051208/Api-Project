@@ -1,5 +1,6 @@
 package com.apiproject.services.search.embedding;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -91,7 +92,7 @@ class OpenAiCompatibleEmbeddingClientTest {
     @Test
     void embedQuery_usaElPrefijoDeConsulta() {
         server.expect(requestTo("http://emb.test/v1/embeddings"))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("search_query: tenis")))
+                .andExpect(content().string(Matchers.containsString("search_query: tenis")))
                 .andRespond(withSuccess("{\"data\":[{\"index\":0,\"embedding\":[1,1,0]}]}", MediaType.APPLICATION_JSON));
 
         float[] v = client(32).embedQuery("tenis");

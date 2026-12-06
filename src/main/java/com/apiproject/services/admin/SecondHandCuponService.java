@@ -1,14 +1,9 @@
 package com.apiproject.services.admin;
 
-import com.apiproject.events.AppEvents;
-import org.springframework.context.ApplicationEventPublisher;
-
-import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
+import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
-import com.apiproject.DTOs.Admin.CuponRequestDTO;
-import com.apiproject.DTOs.Admin.CuponResponseDTO;
 import com.apiproject.DTOs.Admin.SecondHandCuponRequestDTO;
 import com.apiproject.DTOs.Admin.SecondHandCuponResponseDTO;
 import com.apiproject.DTOs.Admin.ShProductCuponToClientResponseDTO;
@@ -19,6 +14,7 @@ import com.apiproject.entities.admin.ShCuponUsedByClients;
 import com.apiproject.entities.admin.ShProductCuponToAClient;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.entities.general.SecondHandProduct;
+import com.apiproject.events.AppEvents;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.SecondHandCuponRepository;
 import com.apiproject.repositories.admin.SecondHandProductCuponRepository;
@@ -28,14 +24,15 @@ import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.repositories.client.ClientRepository;
 import com.apiproject.repositories.general.SecondHandProductRepository;
 import com.apiproject.repositories.projection.CouponAssignmentProjection;
-import com.apiproject.repositories.projection.CuponAdminProjection;
 import com.apiproject.repositories.projection.ShProductCuponAssignmentProjection;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -130,7 +127,7 @@ public class SecondHandCuponService {
         cupon.setShCuponCode(code);
         cupon.setStartDate(request.startDate());
         cupon.setCuponDateLimit(request.endDate());
-        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+        cupon.setDiscount(request.discount().setScale(2, RoundingMode.HALF_UP));
     }
 
     private static SecondHandCuponResponseDTO toBasicResponse(SecondHandCupon c, Long adminId) {
@@ -323,7 +320,7 @@ public class SecondHandCuponService {
     private void applyFields(SecondHandCupon cupon, SecondHandCuponRequestDTO request) {
         cupon.setShCuponCode(request.shCuponCode().trim());
         cupon.setCuponDateLimit(request.cuponDateLimit());
-        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+        cupon.setDiscount(request.discount().setScale(2, RoundingMode.HALF_UP));
         cupon.setQuantity(request.quantity());
         cupon.setStartDate(request.startDate());
     }

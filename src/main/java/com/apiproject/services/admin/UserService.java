@@ -1,21 +1,22 @@
 package com.apiproject.services.admin;
 
-import com.apiproject.services.auth.EmailVerificationService;
-
-import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
-import com.apiproject.services.general.StoreLocatorService;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import com.apiproject.DTOs.Admin.BusinessModulesRequestDTO;
 import com.apiproject.DTOs.Admin.UpdateAdminRequestDTO;
+import com.apiproject.DTOs.Admin.UpdateStoreLocationRequestDTO;
 import com.apiproject.DTOs.Admin.UserResponseDTO;
+import com.apiproject.DTOs.Auth.ChangePasswordRequestDTO;
 import com.apiproject.DTOs.Auth.LoginAdminResponseDTO;
 import com.apiproject.DTOs.Auth.RegisterAdminRequestDTO;
 import com.apiproject.DTOs.Client.ClientDescriptionAboutUsersDTO;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.UserAdmin;
+import com.apiproject.events.AppEvents;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.security.JwtService;
+import com.apiproject.services.auth.EmailVerificationService;
+import com.apiproject.services.auth.RefreshTokenService;
+import com.apiproject.services.general.StoreLocatorService;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import lombok.AllArgsConstructor;
@@ -23,6 +24,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,8 +33,11 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -42,11 +47,11 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final com.apiproject.services.auth.RefreshTokenService refreshTokenService;
+    private final RefreshTokenService refreshTokenService;
     private final EmailVerificationService emailVerificationService;
     private final Cloudinary cloudinary;
     private final CacheManager cacheManager;
-    private final org.springframework.context.ApplicationEventPublisher events;
+    private final ApplicationEventPublisher events;
 
     @CachePut(value = CacheConstants.USER_RESPONSE, key = "#userId")
     @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#userId")
@@ -141,9 +146,9 @@ public class UserService {
      * no cierre la sesion. Al cambiarla se revocan todos sus refresh tokens.
      */
     @Transactional
-    public void changePassword(Long id, com.apiproject.DTOs.Auth.ChangePasswordRequestDTO request) {
-        if (request == null || !org.springframework.util.StringUtils.hasText(request.currentPassword())
-                || !org.springframework.util.StringUtils.hasText(request.newPassword())) {
+    public void changePassword(Long id, ChangePasswordRequestDTO request) {
+        if (request == null || !StringUtils.hasText(request.currentPassword())
+                || !StringUtils.hasText(request.newPassword())) {
             throw new ResponseStatusException(BAD_REQUEST, "currentPassword y newPassword son obligatorios");
         }
         if (request.newPassword().length() < MIN_PASSWORD_LENGTH) {
@@ -152,7 +157,7 @@ public class UserService {
         }
         UserAdmin admin = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
-        if (!org.springframework.util.StringUtils.hasText(admin.getPassword())) {
+        if (!StringUtils.hasText(admin.getPassword())) {
             throw new ResponseStatusException(BAD_REQUEST,
                     "Tu cuenta inicia sesion con Google y no tiene contrasena local");
         }
@@ -205,7 +210,7 @@ public class UserService {
     @Transactional
     @CachePut(value = CacheConstants.USER_RESPONSE, key = "#id")
     @CacheEvict(value = CacheConstants.CLIENT_DESCRIPTIONS, key = "#id")
-    public UserResponseDTO updateBusinessModules(Long id, com.apiproject.DTOs.Admin.BusinessModulesRequestDTO request) {
+    public UserResponseDTO updateBusinessModules(Long id, BusinessModulesRequestDTO request) {
         if (request == null || request.storeEnabled() == null || request.servicesEnabled() == null) {
             throw new ResponseStatusException(BAD_REQUEST, "storeEnabled y servicesEnabled son obligatorios");
         }
@@ -217,7 +222,7 @@ public class UserService {
         existing.setStoreEnabled(request.storeEnabled());
         existing.setServicesEnabled(request.servicesEnabled());
         userRepository.save(existing);
-        events.publishEvent(new com.apiproject.events.AppEvents.BusinessModulesChanged(id, request.servicesEnabled()));
+        events.publishEvent(new AppEvents.BusinessModulesChanged(id, request.servicesEnabled()));
         return toUserResponse(existing);
     }
 
@@ -235,8 +240,8 @@ public class UserService {
         return toUserResponse(existing);
     }
 
-    private static final java.util.regex.Pattern EMAIL_PATTERN =
-            java.util.regex.Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
     /** Recorta y exige texto no vacio con largo maximo (para campos opcionales que SI vienen). */
     private static String requireText(String value, String field, int maxLength) {

@@ -19,13 +19,14 @@ import com.apiproject.repositories.general.SaleRepository;
 import com.apiproject.services.admin.CuponService;
 import com.apiproject.services.general.ProductService;
 import com.apiproject.services.general.SaleService;
+import com.apiproject.services.general.SalesCacheInvalidator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -50,13 +51,14 @@ class SalePurchaseDiscountTest {
     @Mock private ProductRepository productRepository;
     @Mock private ClientRepository clientRepository;
     @Mock private PaymentCardRepository paymentCardRepository;
-    @Mock private CacheManager cacheManager;
     @Mock private SaleRepository saleRepository;
     @Mock private CuponService cuponService;
     @Mock private CuponRepository cuponRepository;
     @Mock private ProductService productService;
 
-    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock private ApplicationEventPublisher eventPublisher;
+
+    @Mock private SalesCacheInvalidator salesCacheInvalidator;
 
     @InjectMocks private SaleService saleService;
 

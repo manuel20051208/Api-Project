@@ -1,22 +1,27 @@
 package com.apiproject.services.general;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.General.ShProductCardResponseDTO;
 import com.apiproject.DTOs.General.ShProductRequestDTO;
 import com.apiproject.DTOs.General.ShProductResponseDTO;
+import com.apiproject.DTOs.Search.ProductSearchHitDTO;
 import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.general.SecondHandProduct;
+import com.apiproject.events.ProductContentChangedEvent;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.UserRepository;
 import com.apiproject.repositories.general.SecondHandProductRepository;
 import io.micrometer.common.lang.NonNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Optional;
 
 import static org.springframework.http.HttpStatus.FORBIDDEN;
@@ -26,7 +31,7 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 public class SecondHandProductService {
     private final SecondHandProductRepository secondHandProductRepository;
     private final UserRepository userRepository;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** Catalogo publico de productos de segunda mano activos (una fila por producto, con primera imagen). */
     @Transactional(readOnly = true)
@@ -88,17 +93,17 @@ public class SecondHandProductService {
     }
 
     /** Precio > 0 con 2 decimales (HALF_UP). Si es obligatorio y viene null responde 400. */
-    private static java.math.BigDecimal normalizePrice(java.math.BigDecimal price, boolean required) {
+    private static BigDecimal normalizePrice(BigDecimal price, boolean required) {
         if (price == null) {
             if (required) {
-                throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "price es obligatorio");
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "price es obligatorio");
             }
             return null;
         }
         if (price.signum() <= 0) {
-            throw new ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "price debe ser mayor a cero");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "price debe ser mayor a cero");
         }
-        return price.setScale(2, java.math.RoundingMode.HALF_UP);
+        return price.setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Borrado suave: deja el producto inactivo sin perder historial de ventas. */
@@ -114,8 +119,8 @@ public class SecondHandProductService {
 
     /** Recalcular (o borrar) su embedding de busqueda despues del commit (ver ProductEmbeddingListener). */
     private void publishContentChanged(Long productId) {
-        eventPublisher.publishEvent(new com.apiproject.events.ProductContentChangedEvent(
-                com.apiproject.DTOs.Search.ProductSearchHitDTO.SECOND_HAND, productId));
+        eventPublisher.publishEvent(new ProductContentChangedEvent(
+                ProductSearchHitDTO.SECOND_HAND, productId));
     }
 
     /** Referencia del producto validando que sea del admin (usado por el servicio de imagenes). */

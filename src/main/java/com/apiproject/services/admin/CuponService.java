@@ -1,11 +1,7 @@
 package com.apiproject.services.admin;
 
-import com.apiproject.events.AppEvents;
-import org.springframework.context.ApplicationEventPublisher;
-
-import com.apiproject.config.CacheConstants;
-import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.BasicCouponRequestDTO;
+import com.apiproject.DTOs.Admin.CouponAssignmentResponseDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentRequestDTO;
 import com.apiproject.DTOs.Admin.CuponAssignmentUpdateRequestDTO;
 import com.apiproject.DTOs.Admin.CuponRequestDTO;
@@ -13,12 +9,14 @@ import com.apiproject.DTOs.Admin.CuponResponseDTO;
 import com.apiproject.DTOs.Admin.CuponSendRequestDTO;
 import com.apiproject.DTOs.Admin.ProductCuponToClientResponseDTO;
 import com.apiproject.DTOs.General.CuponValidationResponseDTO;
+import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.Cupon;
 import com.apiproject.entities.admin.CuponUsedByClients;
 import com.apiproject.entities.admin.ProductCuponApplied;
 import com.apiproject.entities.admin.ProductCuponToAClient;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.entities.general.Product;
+import com.apiproject.events.AppEvents;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.*;
 import com.apiproject.repositories.client.ClientRepository;
@@ -30,11 +28,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -170,7 +170,7 @@ public class CuponService {
         cupon.setCuponCode(code);
         cupon.setStartDate(request.startDate());
         cupon.setCuponDateLimit(request.endDate());
-        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+        cupon.setDiscount(request.discount().setScale(2, RoundingMode.HALF_UP));
     }
 
     /** Lista los cupones del admin con los ids de productos aplicados (agregados con string_agg en SQL). */
@@ -392,7 +392,7 @@ public class CuponService {
     private void applyFields(Cupon cupon, CuponRequestDTO request) {
         cupon.setCuponCode(request.cuponCode().trim());
         cupon.setCuponDateLimit(request.cuponDateLimit());
-        cupon.setDiscount(request.discount().setScale(2, java.math.RoundingMode.HALF_UP));
+        cupon.setDiscount(request.discount().setScale(2, RoundingMode.HALF_UP));
         cupon.setQuantity(request.quantity());
         cupon.setStartDate(request.startDate());
     }

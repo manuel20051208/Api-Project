@@ -6,6 +6,7 @@ import com.apiproject.services.admin.ServiceCuponService;
 import com.apiproject.services.professional.ServiceHireService.Party;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -75,7 +76,7 @@ class HireCouponFlowTest {
         return jdbc.queryForObject("SELECT COUNT(*) FROM services_cupons_used_by_clients WHERE service_cupon_id=?", Long.class, couponId);
     }
 
-    private void status(int expected, org.junit.jupiter.api.function.Executable action) {
+    private void status(int expected, Executable action) {
         assertEquals(expected, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
     }
 

@@ -5,6 +5,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Locale;
+import java.util.Set;
+
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 /**
@@ -53,8 +56,8 @@ public class ProductSearchService {
     }
 
     public static String normalizeProductType(String value) {
-        String type = value == null ? "ALL" : value.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!java.util.Set.of("ALL", "NEW", "SECOND_HAND").contains(type)) {
+        String type = value == null ? "ALL" : value.trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("ALL", "NEW", "SECOND_HAND").contains(type)) {
             throw new ResponseStatusException(BAD_REQUEST, "productType debe ser NEW, SECOND_HAND o ALL");
         }
         return type;

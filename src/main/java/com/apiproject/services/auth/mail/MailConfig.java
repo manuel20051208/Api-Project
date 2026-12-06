@@ -11,6 +11,7 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.util.StringUtils;
 
+import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -89,7 +90,7 @@ public class MailConfig {
                 helper.setTo(to);
                 helper.setSubject(subject);
                 helper.setText(MailTemplates.text(brand, content), MailTemplates.html(brand, content));
-            } catch (MessagingException | java.io.UnsupportedEncodingException e) {
+            } catch (MessagingException | UnsupportedEncodingException e) {
                 throw new MailPreparationException("No se pudo armar el correo", e);
             }
             sender.send(message);

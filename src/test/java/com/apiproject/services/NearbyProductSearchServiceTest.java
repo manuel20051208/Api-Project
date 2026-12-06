@@ -10,6 +10,7 @@ import com.apiproject.services.search.NearbyProductSearchService;
 import com.apiproject.services.search.ProductSearchEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -97,7 +98,7 @@ class NearbyProductSearchServiceTest {
         assertEquals(0.4737, result.get(1).rankScore());
     }
 
-    private static void assertBadRequest(org.junit.jupiter.api.function.Executable action) {
+    private static void assertBadRequest(Executable action) {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, action);
         assertEquals(HttpStatus.BAD_REQUEST.value(), ex.getStatusCode().value());
     }

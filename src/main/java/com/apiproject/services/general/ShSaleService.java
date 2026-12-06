@@ -1,25 +1,28 @@
 package com.apiproject.services.general;
 
 import com.apiproject.DTOs.General.*;
-import com.apiproject.config.CacheConstants;
 import com.apiproject.entities.admin.SecondHandCupon;
 import com.apiproject.entities.admin.ShCuponUsedByClients;
+import com.apiproject.entities.admin.UserAdmin;
 import com.apiproject.entities.client.UserClient;
 import com.apiproject.entities.general.SecondHandProduct;
 import com.apiproject.entities.general.ShSale;
 import com.apiproject.entities.general.ShSalesItem;
 import com.apiproject.enums.Status;
+import com.apiproject.events.PurchaseCompletedEvent;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.SecondHandCuponRepository;
 import com.apiproject.repositories.client.ClientRepository;
 import com.apiproject.repositories.client.PaymentCardRepository;
+import com.apiproject.repositories.general.SecondHandProductRepository;
 import com.apiproject.repositories.general.ShSaleItemRepository;
 import com.apiproject.repositories.general.ShSaleRepository;
-import com.apiproject.repositories.general.SecondHandProductRepository;
+import com.apiproject.repositories.projection.ShSaleHistoryProjection;
 import com.apiproject.services.admin.SecondHandCuponService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,18 +46,10 @@ public class ShSaleService {
     private final PaymentCardRepository paymentCardRepository;
     private final SecondHandCuponService secondHandCuponService;
     private final SecondHandCuponRepository secondHandCuponRepository;
-    private final org.springframework.context.ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher eventPublisher;
+    private final SalesCacheInvalidator salesCacheInvalidator;
 
     @Transactional
-    @Caching(evict = {
-            // el historial del cliente incluye segunda mano desde V16
-            @CacheEvict(value = CacheConstants.CLIENT_HISTORY, allEntries = true),
-            @CacheEvict(value = CacheConstants.DASHBOARD, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALES, allEntries = true),
-            @CacheEvict(value = CacheConstants.SALE_SUMMARY, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_CLIENTS, allEntries = true),
-            @CacheEvict(value = CacheConstants.BEST_PRODUCTS, allEntries = true)
-    })
     public ShPurchaseResponseDTO purchase(ShPurchaseRequestDTO requestDTO, Long authenticatedClientId) {
         validatePurchaseRequest(requestDTO, authenticatedClientId);
 
@@ -163,14 +158,17 @@ public class ShSaleService {
         List<Long> saleIds = savedSales.stream().map(ShSale::getId).toList();
 
         // Notificaciones (venta nueva, stock bajo, cliente nuevo): se crean solo si esta compra hace commit.
-        List<com.apiproject.events.PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
+        List<PurchaseCompletedEvent.Line> soldLines = new ArrayList<>(saleDrafts.size());
         for (int i = 0; i < saleDrafts.size(); i++) {
             ShSaleDraft draft = saleDrafts.get(i);
-            soldLines.add(new com.apiproject.events.PurchaseCompletedEvent.Line(
+            soldLines.add(new PurchaseCompletedEvent.Line(
                     draft.owner().getId(), draft.product().getId(), draft.product().getName(),
                     draft.quantity(), draft.product().getStock(), sales.get(i).getTotalAmount()));
         }
-        eventPublisher.publishEvent(new com.apiproject.events.PurchaseCompletedEvent(
+        // El historial del cliente incluye segunda mano (V16): caches de ventas tras el commit.
+        salesCacheInvalidator.clearSalesCachesAfterCommit();
+
+        eventPublisher.publishEvent(new PurchaseCompletedEvent(
                 client.getId(), client.getFullName(), true, now, soldLines));
         BigDecimal totalAmount = sales.stream()
                 .map(ShSale::getTotalAmount)
@@ -191,15 +189,15 @@ public class ShSaleService {
 
     /** Historial de compras segunda mano del cliente autenticado. */
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<com.apiproject.repositories.projection.ShSaleHistoryProjection> clientHistory(
-            Long authenticatedClientId, org.springframework.data.domain.Pageable pageable) {
+    public Page<ShSaleHistoryProjection> clientHistory(
+            Long authenticatedClientId, Pageable pageable) {
         return shSaleItemRepository.findClientHistory(authenticatedClientId, pageable);
     }
 
     /** Historial de ventas segunda mano para un admin (opcionalmente filtrado por cliente). */
     @Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<com.apiproject.repositories.projection.ShSaleHistoryProjection> adminHistory(
-            Long adminId, Long clientId, org.springframework.data.domain.Pageable pageable) {
+    public Page<ShSaleHistoryProjection> adminHistory(
+            Long adminId, Long clientId, Pageable pageable) {
         return shSaleItemRepository.findAdminHistory(adminId, clientId, pageable);
     }
 
@@ -279,7 +277,7 @@ public class ShSaleService {
             SecondHandProduct product,
             Integer quantity,
             BigDecimal subtotal,
-            com.apiproject.entities.admin.UserAdmin owner
+            UserAdmin owner
     ) {
     }
 }

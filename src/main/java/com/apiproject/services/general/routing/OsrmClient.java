@@ -2,6 +2,7 @@ package com.apiproject.services.general.routing;
 
 import com.apiproject.config.CacheConstants;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
@@ -266,8 +267,8 @@ public class OsrmClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record TripWaypointJson(@com.fasterxml.jackson.annotation.JsonProperty("waypoint_index") int waypointIndex,
-                            @com.fasterxml.jackson.annotation.JsonProperty("trips_index") int tripsIndex) {
+    record TripWaypointJson(@JsonProperty("waypoint_index") int waypointIndex,
+                            @JsonProperty("trips_index") int tripsIndex) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -4,6 +4,8 @@ import com.apiproject.DTOs.General.ProductResponseDTO;
 import com.apiproject.config.CacheConstants;
 import com.apiproject.repositories.general.ProductRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,6 +20,7 @@ public class MaterializedViewRefreshService {
 
     private final JdbcTemplate jdbcTemplate;
     private final ProductRepository productRepository;
+    private final CacheManager cacheManager;
 
     @Scheduled(fixedDelay = 5 * 60 * 1000)
     public void refreshTopProductsView() {
@@ -29,6 +32,18 @@ public class MaterializedViewRefreshService {
         jdbcTemplate.execute(
                 "REFRESH MATERIALIZED VIEW CONCURRENTLY public.three_best_clients"
         );
+
+        // Los rankings sin rango leen estas vistas: si una compra evicto la cache antes del refresh,
+        // la siguiente lectura guardo el ranking viejo por 10 min. Se limpia tras cada refresh.
+        clearCache(CacheConstants.BEST_PRODUCTS);
+        clearCache(CacheConstants.BEST_CLIENTS);
+    }
+
+    private void clearCache(String name) {
+        Cache cache = cacheManager.getCache(name);
+        if (cache != null) {
+            cache.clear();
+        }
     }
 
     @Scheduled(

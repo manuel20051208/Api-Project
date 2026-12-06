@@ -11,6 +11,7 @@ import com.apiproject.services.general.routing.TravelMode;
 import jakarta.servlet.Filter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -150,7 +152,7 @@ class StoreRouteTest {
         assertStatus(400, () -> storeRouteService.compare(LAT, LNG, null, null, 26, null));
         assertStatus(400, () -> storeRouteService.compare(LAT, LNG, null, 101.0, null, null));
         assertStatus(400, () -> storeRouteService.compare(LAT, 200.0, null, null, null, null));
-        List<Long> muchos = java.util.stream.LongStream.rangeClosed(1, 26).boxed().toList();
+        List<Long> muchos = LongStream.rangeClosed(1, 26).boxed().toList();
         assertStatus(400, () -> storeRouteService.compare(LAT, LNG, muchos, null, null, null));
 
         // Lejos de todo (Antartida): nadie en el radio → lista vacia, routesAvailable=true
@@ -201,7 +203,7 @@ class StoreRouteTest {
     void recorrido_errores() {
         assertStatus(400, () -> storeRouteService.trip(LAT, LNG, List.of(), null, null, null));
         assertStatus(400, () -> storeRouteService.trip(LAT, LNG, List.of(storeA), true, storeB, null));
-        List<Long> trece = java.util.stream.LongStream.rangeClosed(1, 13).boxed().toList();
+        List<Long> trece = LongStream.rangeClosed(1, 13).boxed().toList();
         assertStatus(400, () -> storeRouteService.trip(LAT, LNG, trece, null, null, null));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -238,7 +240,7 @@ class StoreRouteTest {
                 .andReturn().getResponse().getStatus());
     }
 
-    private static void assertStatus(int status, org.junit.jupiter.api.function.Executable call) {
+    private static void assertStatus(int status, Executable call) {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, call);
         assertEquals(status, ex.getStatusCode().value());
     }

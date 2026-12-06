@@ -1,15 +1,15 @@
 package com.apiproject.services.professional;
 
 import com.apiproject.DTOs.Professional.*;
+import com.apiproject.config.CacheConstants;
+import com.apiproject.entities.admin.ServiceOffered;
 import com.apiproject.entities.professional.*;
 import com.apiproject.enums.HireStatus;
-import com.apiproject.repositories.professional.*;
-import com.apiproject.entities.admin.ServiceOffered;
+import com.apiproject.events.AppEvents;
 import com.apiproject.repositories.admin.ServiceOfferedRepository;
+import com.apiproject.repositories.professional.*;
 import com.apiproject.services.admin.ServiceCuponService;
 import lombok.RequiredArgsConstructor;
-import com.apiproject.config.CacheConstants;
-import com.apiproject.events.AppEvents;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
@@ -245,9 +246,9 @@ public class ServiceHireService {
     /** agreedPrice - discount% (HALF_UP a 2 decimales); sin precio = null; sin cupon = agreedPrice. */
     static BigDecimal finalPrice(BigDecimal agreedPrice, BigDecimal discountPercent) {
         if (agreedPrice == null) return null;
-        if (discountPercent == null) return agreedPrice.setScale(2, java.math.RoundingMode.HALF_UP);
-        BigDecimal discount = agreedPrice.multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
-        return agreedPrice.subtract(discount).setScale(2, java.math.RoundingMode.HALF_UP);
+        if (discountPercent == null) return agreedPrice.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal discount = agreedPrice.multiply(discountPercent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        return agreedPrice.subtract(discount).setScale(2, RoundingMode.HALF_UP);
     }
 
     private HireReviewDTO reviewDto(ServiceHireReview r) {

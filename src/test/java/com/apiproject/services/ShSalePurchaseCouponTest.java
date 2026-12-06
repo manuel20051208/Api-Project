@@ -16,6 +16,7 @@ import com.apiproject.repositories.general.SecondHandProductRepository;
 import com.apiproject.repositories.general.ShSaleItemRepository;
 import com.apiproject.repositories.general.ShSaleRepository;
 import com.apiproject.services.admin.SecondHandCuponService;
+import com.apiproject.services.general.SalesCacheInvalidator;
 import com.apiproject.services.general.ShSaleService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,11 +24,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -52,7 +53,9 @@ class ShSalePurchaseCouponTest {
     @Mock private SecondHandCuponService secondHandCuponService;
     @Mock private SecondHandCuponRepository secondHandCuponRepository;
 
-    @Mock private org.springframework.context.ApplicationEventPublisher eventPublisher;
+    @Mock private ApplicationEventPublisher eventPublisher;
+
+    @Mock private SalesCacheInvalidator salesCacheInvalidator;
 
     @InjectMocks private ShSaleService shSaleService;
 

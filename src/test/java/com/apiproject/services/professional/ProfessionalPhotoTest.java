@@ -5,6 +5,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.Uploader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -75,7 +76,7 @@ class ProfessionalPhotoTest {
         verifyNoInteractions(uploader);
     }
 
-    private void assertStatus(int status, org.junit.jupiter.api.function.Executable action) {
+    private void assertStatus(int status, Executable action) {
         assertEquals(status, assertThrows(ResponseStatusException.class, action).getStatusCode().value());
     }
 }

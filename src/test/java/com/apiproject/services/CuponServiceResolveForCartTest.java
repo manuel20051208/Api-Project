@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -52,7 +53,7 @@ class CuponServiceResolveForCartTest {
         cupon.setId(CUPON_ID);
         cupon.setCuponCode(CODE);
         cupon.setCuponDateLimit(LocalDateTime.now().plusDays(5));
-        cupon.setDiscount(new java.math.BigDecimal("10.00"));
+        cupon.setDiscount(new BigDecimal("10.00"));
         cupon.setQuantity(null);
         cupon.setUserAdmin(owner);
 

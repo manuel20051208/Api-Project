@@ -1,5 +1,6 @@
 package com.apiproject.services.general.routing;
 
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -53,7 +54,7 @@ class OsrmClientTest {
 
     @Test
     void route_noRouteEsVacio_noError() {
-        server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://osrm.test/route/")))
+        server.expect(requestTo(Matchers.startsWith("http://osrm.test/route/")))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
                         .body("{\"code\":\"NoRoute\",\"message\":\"Impossible route between points\"}"));
 
@@ -62,7 +63,7 @@ class OsrmClientTest {
 
     @Test
     void route_caidaDelServidor_esRoutingUnavailable() {
-        server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://osrm.test/route/")))
+        server.expect(requestTo(Matchers.startsWith("http://osrm.test/route/")))
                 .andRespond(withServerError());
 
         assertThrows(RoutingUnavailableException.class, () -> client.route(TravelMode.DRIVING, FROM, TO));
@@ -86,7 +87,7 @@ class OsrmClientTest {
 
     @Test
     void table_codigoRaro_esRoutingUnavailable() {
-        server.expect(requestTo(org.hamcrest.Matchers.startsWith("http://osrm.test/table/")))
+        server.expect(requestTo(Matchers.startsWith("http://osrm.test/table/")))
                 .andRespond(withSuccess("{\"code\":\"TooBig\"}", MediaType.APPLICATION_JSON));
 
         assertThrows(RoutingUnavailableException.class, () -> client.table(TravelMode.DRIVING, FROM, List.of(TO)));
@@ -119,7 +120,7 @@ class OsrmClientTest {
 
     @Test
     void trip_finalFijoSinRegreso_usaDestinationLast_yVariosTripsEsSinCamino() {
-        server.expect(requestTo(org.hamcrest.Matchers.containsString("source=first&destination=last&roundtrip=false")))
+        server.expect(requestTo(Matchers.containsString("source=first&destination=last&roundtrip=false")))
                 .andRespond(withSuccess("""
                         {"code":"Ok","trips":[{"distance":1,"duration":1,"legs":[]},{"distance":1,"duration":1,"legs":[]}],
                          "waypoints":[{"waypoint_index":0,"trips_index":0},{"waypoint_index":0,"trips_index":1}]}

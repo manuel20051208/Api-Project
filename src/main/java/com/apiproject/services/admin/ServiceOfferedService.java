@@ -1,22 +1,23 @@
 package com.apiproject.services.admin;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import com.apiproject.DTOs.Admin.ServiceRequestDTO;
 import com.apiproject.DTOs.Admin.ServiceResponseDTO;
 import com.apiproject.entities.admin.ServiceOffered;
+import com.apiproject.events.ProfessionalContentChangedEvent;
 import com.apiproject.exceptions.ResourceNotFoundException;
 import com.apiproject.repositories.admin.ServiceOfferedRepository;
 import com.apiproject.repositories.admin.UserRepository;
-import com.apiproject.events.ProfessionalContentChangedEvent;
 import com.apiproject.repositories.professional.ProfessionalProfileRepository;
-import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.math.RoundingMode;
+import java.util.Locale;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
@@ -82,10 +83,10 @@ public class ServiceOfferedService {
 
     private void applyFields(ServiceOffered service, ServiceRequestDTO request) {
         service.setNameOfService(request.nameOfService());
-        service.setValueOfService(request.valueOfService().setScale(2, java.math.RoundingMode.HALF_UP));
+        service.setValueOfService(request.valueOfService().setScale(2, RoundingMode.HALF_UP));
         service.setDescriptionOfService(request.descriptionOfService());
         service.setPriceUnit(request.priceUnit() == null || request.priceUnit().isBlank()
-                ? ServiceOffered.UNIT_JOB : request.priceUnit().trim().toUpperCase(java.util.Locale.ROOT));
+                ? ServiceOffered.UNIT_JOB : request.priceUnit().trim().toUpperCase(Locale.ROOT));
     }
 
     /** El texto de los servicios entra en el embedding del perfil profesional del admin. */
@@ -106,7 +107,7 @@ public class ServiceOfferedService {
             throw new ResponseStatusException(BAD_REQUEST, "Longitud excedida en nameOfService o descriptionOfService");
         }
         if (request.priceUnit() != null && !request.priceUnit().isBlank()
-                && !request.priceUnit().trim().toUpperCase(java.util.Locale.ROOT).matches("HOUR|JOB|VISIT")) {
+                && !request.priceUnit().trim().toUpperCase(Locale.ROOT).matches("HOUR|JOB|VISIT")) {
             throw new ResponseStatusException(BAD_REQUEST, "priceUnit debe ser HOUR, JOB o VISIT");
         }
     }

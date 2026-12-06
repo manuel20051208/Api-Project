@@ -82,7 +82,6 @@ public class ShSaleService {
         LocalDateTime now = LocalDateTime.now();
         BigDecimal originalTotal = BigDecimal.ZERO;
         List<ShSaleDraft> saleDrafts = new ArrayList<>(requestedQuantities.size());
-        Set<Long> affectedAdminIds = new LinkedHashSet<>();
 
         // Valida y descuenta stock; arma un borrador de venta por producto.
         for (Map.Entry<Long, Integer> entry : requestedQuantities.entrySet()) {
@@ -95,7 +94,6 @@ public class ShSaleService {
             BigDecimal subtotal = unitPrice(product).multiply(BigDecimal.valueOf(quantity));
 
             originalTotal = originalTotal.add(subtotal);
-            affectedAdminIds.add(product.getUserAdmin().getId());
             saleDrafts.add(new ShSaleDraft(product, quantity, subtotal, product.getUserAdmin()));
         }
 
